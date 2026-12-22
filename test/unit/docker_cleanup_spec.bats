@@ -386,3 +386,16 @@ SH
     assert [ ! -e .agents/state/worktool-run-aaa.lock ]
     assert [ -f .agents/state/worktool-run-bbb.lock ]
 }
+
+@test "missing Buildx metadata falls back to the orphan container and volume only" {
+    _orphan_fixture
+    run env BUILDX_RC=1 just clean docker
+    assert_success
+    run cat "$CALLS"
+    assert_line 'buildx rm worktool-run-aaa'
+    assert_line 'container stop aaa'
+    assert_line 'container rm aaa'
+    assert_line 'volume rm buildx_buildkit_worktool-run-aaa0_state'
+    refute_line --regexp '(rm|stop) .*(bbb|ccc)'
+    assert [ ! -e .agents/state/worktool-run-aaa.lock ]
+}
