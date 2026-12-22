@@ -21,8 +21,8 @@ for ARG in "$@"; do
 done
 if [[ "${HELP}" == 1 ]]; then
     printf 'Usage: just test verify-all [--help]\n'
-    printf 'Run "just test accept-all" in worktool-verify:local as the CI verify-all job does\n'
-    printf '(build the image first with "just test verify-env"). Works from a plain\n'
+    printf 'Run "just test accept-all" in a temporary acceptance image as the CI verify-all job does\n'
+    printf '(built on demand). Works from a plain\n'
     printf 'clone and from a linked worktree (common Git directory mounted read-only).\n'
     exit 0
 fi
@@ -34,8 +34,24 @@ fi
 if [[ -n "${GIT_SPEC}" ]]; then
     GIT_MOUNT=(-v "${GIT_SPEC}")
 fi
-docker run --rm -e TEST_IMAGE_PREBUILT -e GH_TOKEN -e CI \
+cd "$REPO_ROOT"
+# shellcheck source=docker_run.sh
+source "${REPO_ROOT}/lib/docker_run.sh"
+# shellcheck source=docker_verify.sh
+source "${REPO_ROOT}/lib/docker_verify.sh"
+docker_verify_prepare
+if [[ ${SYSTEM_REAL_IMAGE_PREBUILT:-} != 1 ]]; then
+    SYSTEM_REAL_IMAGE="worktool-system-real:$WT_TAG"
+    WT_IMAGES+=("$SYSTEM_REAL_IMAGE")
+    docker_client build --builder "$WT_BUILDER" --load --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
+        -t "$SYSTEM_REAL_IMAGE" -f dockerfile/Dockerfile.system-real .
+fi
+SOCKET=${DOCKER_HOST:-unix:///var/run/docker.sock}
+docker_client run --rm -e TEST_IMAGE_PREBUILT=1 -e "TEST_IMAGE=$TEST_IMAGE" \
+    -e GHOSTTY_IMAGE_PREBUILT=1 -e "GHOSTTY_IMAGE=$GHOSTTY_IMAGE" \
+    -e SYSTEM_REAL_IMAGE_PREBUILT=1 -e "SYSTEM_REAL_IMAGE=${SYSTEM_REAL_IMAGE:-worktool-system-real:local}" \
+    -e GH_TOKEN -e CI \
     -e WORKTOOL_VERIFY_GATE_RUN -e WORKTOOL_VERIFY_GATE_SHA -e WORKTOOL_VERIFY_GATE_REPO \
-    -v /var/run/docker.sock:/var/run/docker.sock \
+    -v "${SOCKET#unix://}:/var/run/docker.sock" \
     -v "${REPO_ROOT}:${REPO_ROOT}" "${GIT_MOUNT[@]}" -w "${REPO_ROOT}" \
-    worktool-verify:local -c 'just test accept-all'
+    "$VERIFY_IMAGE" -c 'just test accept-all'
