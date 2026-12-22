@@ -20,7 +20,7 @@ Usage: just clean docker [--all]
 List before removing stopped worktool runners, temporary images and private
 builder state. Skip active runs and builders with unknown ownership.
 Only an unlocked worktree lock proves that a builder was abandoned. Keep worktool-test:local and
-worktool-agent:local unless --all is given and they are unused.
+worktool-agent:local and worktool-rootless-home:* unless --all is given and they are unused.
 HELP
     exit 0
 fi
@@ -91,8 +91,8 @@ while read -r id name state image; do
     fi
 done <<<"$containers"
 while read -r image; do
-    [[ "$image" =~ ^worktool-(test|agent|verify|ghostty|system-real):[[:alnum:]_][[:alnum:]_.-]*$ ]] || continue
-    if (( ! all )) && [[ "$image" == worktool-test:local || "$image" == worktool-agent:local ]]; then
+    [[ "$image" =~ ^worktool-(test|agent|verify|ghostty|system-real|rootless-home):[[:alnum:]_][[:alnum:]_.-]*$ ]] || continue
+    if (( ! all )) && [[ "$image" == worktool-test:local || "$image" == worktool-rootless-home:* || "$image" == worktool-agent:local ]]; then
         log_info "skip shared $image"
         continue
     fi
