@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
 # shellcheck source-path=SCRIPTDIR/../../lib
 # shellcheck source=log.sh
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/log.sh"
+source "${REPO_ROOT}/lib/log.sh"
 
 all=0 help=0
 for arg in "$@"; do
