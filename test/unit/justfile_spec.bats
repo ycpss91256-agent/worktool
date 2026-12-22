@@ -174,7 +174,7 @@ _root_shape_valid() {
 @test "root justfile declares only box, clean, dev, and test modules" {
     run awk '/^mod[?] / { print $2 }' "${REPO_ROOT}/justfile"
     assert_success
-    assert_output $'test\nbox\ndev\ncleanx27
+    assert_output $'test\nbox\ndev\nclean'
 }
 
 @test "developer commands are listed only under the dev namespace" {

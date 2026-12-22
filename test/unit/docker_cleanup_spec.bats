@@ -23,7 +23,7 @@ fi
 if [[ "$1 $2" == "image rm" ]]; then exit 7; fi
 SH
     chmod +x "${BATS_TEST_TMPDIR}/docker"
-    cd "${REPO_ROOT}"
+    cd "${REPO_ROOT}" || return 1
 }
 
 @test "system-real releases only its own run tag and isolated builder" {
