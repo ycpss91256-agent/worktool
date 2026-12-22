@@ -435,8 +435,6 @@ _stress_spec_dispatch() {
     _commit_baseline
     for path in test/unit/verify_run_signal_spec.bats test/unit/verify_realbox_spec.bats; do
         cp "${REPO_ROOT}/script/test/test.sh" "${TEMP_REPO}/script/test/test.sh"
-    mkdir -p "${TEMP_REPO}/lib"
-    cp "${REPO_ROOT}/lib/docker_run.sh" "${REPO_ROOT}/lib/log.sh" "${TEMP_REPO}/lib/"
         _remove_exact_row "${TEMP_REPO}/script/test/test.sh" "${path}|test/unit/verify_stress_spec.bats"
         printf '# changed\n' >>"${TEMP_REPO}/${path}"
         : >"${FAKE_DOCKER_CALLS}"
@@ -502,8 +500,6 @@ _stress_spec_dispatch() {
     assert_success
     refute_line 'unit/acceptance_tools_spec.bats'
     cp "${REPO_ROOT}/script/test/test.sh" "${TEMP_REPO}/script/test/test.sh"
-    mkdir -p "${TEMP_REPO}/lib"
-    cp "${REPO_ROOT}/lib/docker_run.sh" "${REPO_ROOT}/lib/log.sh" "${TEMP_REPO}/lib/"
     mkdir -p "${TEMP_REPO}/script/verify" "${TEMP_REPO}/lib"
     for path in script/verify/setup.sh lib/guard.sh; do printf '# source\n' >"${TEMP_REPO}/${path}"; done
     printf '@test "fixture" { true; }\n' >"${TEMP_REPO}/test/unit/acceptance_tools_spec.bats"
