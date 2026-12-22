@@ -16,7 +16,7 @@ if [[ "$1 $2" == "image inspect" ]]; then echo "${OLD:-}"; fi
 if [[ "$1 $2" == "image ls" && "$*" == *dangling=true* ]]; then echo "sha256:abc"; fi
 if [[ "$1" == run && -n "${OUTCOME:-}" ]]; then
     case "$OUTCOME" in
-        INT|TERM) kill -s "$OUTCOME" "$PPID" ;;
+        INT|TERM|HUP) kill -s "$OUTCOME" "$PPID" ;;
         *) exit "$OUTCOME" ;;
     esac
 fi
@@ -278,4 +278,11 @@ SH
     run env --default-signal=INT ./script/test/test.sh --system-real
     run cat "$CALLS"
     assert_line --regexp '^buildx rm worktool-run-'
+}
+
+@test "HUP stops the current runner before cleanup and returns 129" {
+    run env --default-signal=HUP OUTCOME=HUP ./script/test/test.sh --system-real
+    assert_failure 129
+    run cat "$CALLS"
+    assert_output --regexp 'container stop .*worktool-run-.*image rm worktool-system-real:run-.*buildx rm worktool-run-'
 }
