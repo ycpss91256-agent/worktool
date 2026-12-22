@@ -232,3 +232,30 @@ SH
     assert_line "buildx rm $builder"
     refute_line --regexp '^build '
 }
+
+@test "interrupted verify-all stops socket-launched children by the outer UUID before image cleanup" {
+    cat >"${BATS_TEST_TMPDIR}/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+if [[ "$*" == *'just test accept-all'* ]]; then
+    for arg in "$@"; do
+        if [[ "$arg" == WORKTOOL_VERIFY_PARENT=* ]]; then
+            export "${arg}" TEST_IMAGE_PREBUILT=1
+            ./script/test/test.sh --unit
+        fi
+    done
+    kill -TERM "$PPID"
+elif [[ "$1" == ps && "$*" == *label=worktool.parent=run-* ]]; then
+    echo abc123
+fi
+SH
+    run env TEST_IMAGE_PREBUILT=1 ./script/test/verify-all.sh
+    assert_failure 143
+    local tag
+    tag=$(sed -nE 's/.*WORKTOOL_VERIFY_PARENT=(run-[a-f0-9-]+).*/\1/p' "$CALLS")
+    assert [ -n "$tag" ]
+    run cat "$CALLS"
+    assert_line --partial "--label worktool.parent=$tag"
+    assert_line --partial "--filter label=worktool.parent=$tag"
+    assert_output --regexp 'container stop .*abc123.*image rm worktool-verify'
+}
