@@ -17,11 +17,15 @@ docker_session() {
 docker_interrupt() {
     trap '' INT TERM
     if [[ -n "$WT_PID" ]]; then
-        kill -TERM "$WT_PID" 2>/dev/null || :
-        wait "$WT_PID" || :
+        if ! kill -TERM "$WT_PID" 2>/dev/null; then log_info "Docker client already exited"; fi
     fi
     if [[ -n "$WT_CONTAINER" ]]; then
-        docker container stop --time 5 "$WT_CONTAINER" >&2 || log_warn "cannot stop $WT_CONTAINER"
+        docker container stop -t 5 "$WT_CONTAINER" >&2 || log_warn "cannot stop $WT_CONTAINER"
+    fi
+    if [[ -n "$WT_PID" ]]; then
+        local client_rc=0
+        wait "$WT_PID" || client_rc=$?
+        log_info "interrupted Docker client exited with $client_rc"
     fi
     exit "$1"
 }
