@@ -6121,3 +6121,10 @@ _handover_approval_replies() {
         test("docker ps --filter volume=.*docker stop.*just clean docker") and contains("Never create per-issue tags")' <<<"$output"
     assert_success
 }
+
+@test "milestone-handover sync prohibits per-issue image tags and requires cleanup" {
+    _handover_run '{"repo":"o/r","repoDir":"/tmp/w","base":"m3/5-acceptance","pr":7}' "$(_handover_replies)"
+    run jq -e '.calls[] | select(.role == "sync:") | .prompt |
+        contains("just clean docker") and contains("Never create per-issue tags")' <<<"$output"
+    assert_success
+}
