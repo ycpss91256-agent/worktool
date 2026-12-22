@@ -307,7 +307,7 @@ EVERYTHING_IN_ORDER="$(printf '%s\n' \
     run cat "${FAKE_DOCKER_CALLS}"
     assert_line --regexp '^docker build .*Dockerfile\.ghostty'
     # The ghostty group is a plain container: no daemon, no extra privilege.
-    assert_line --regexp '^docker run --rm -v .*:/source -w /source worktool-ghostty:local \./script/test/test\.sh --ci-integration-ghostty$'
+    assert_line --regexp '^docker run --rm -v .*:/source -w /source worktool-ghostty:run-[a-z0-9-]+ \./script/test/test\.sh --ci-integration-ghostty$'
     refute_line --partial '--privileged'
 }
 
@@ -347,6 +347,7 @@ EVERYTHING_IN_ORDER="$(printf '%s\n' \
     assert_equal "$(_dispatched)" "$(printf '%s\n' --ci-integration --ci-integration-ghostty system-real-entry.sh)"
     run cat "${FAKE_DOCKER_CALLS}"
     refute_line --regexp '^docker build '
+    refute_line --regexp "^docker (image rm|buildx)"
 }
 
 @test "test.sh --system-real passes CI through to the DinD runner (-e CI)" {

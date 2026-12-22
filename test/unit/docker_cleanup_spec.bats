@@ -70,3 +70,17 @@ SH
     refute_line --regexp '^build'
     refute_output --partial ' rm '
 }
+
+@test "parallel integration invocations dispose of distinct ghostty tags and leave prebuilt images alone" {
+    export TEST_IMAGE_PREBUILT=1 TEST_IMAGE=other:external
+    ./script/test/test.sh --integration &
+    local first=$!
+    ./script/test/test.sh --integration
+    wait "$first"
+    run grep '^image rm worktool-ghostty:run-' "$CALLS"
+    assert_success
+    assert_equal "${#lines[@]}" 2
+    assert [ "${lines[0]}" != "${lines[1]}" ]
+    run cat "$CALLS"
+    refute_output --partial 'rm other:external'
+}
