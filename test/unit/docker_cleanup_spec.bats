@@ -132,7 +132,7 @@ echo "$*" >>"$CALLS"
 case "$1 $2" in
     'container ls')
         echo 'running worktool-run-abc running worktool-agent:local'
-        echo 'old worktool-run-def exited worktool-verify:legacy'
+        echo 'old worktool-run-eee exited worktool-verify:legacy'
         echo 'foreign other exited other:local'
         echo 'building buildx_buildkit_worktool-run-abc0 running moby/buildkit:buildx-stable-1'
         ;;
