@@ -42,7 +42,7 @@ SH
             *) expected=19 ;;
         esac
         : >"$CALLS"
-        run env OUTCOME="$outcome" ./script/test/test.sh --system-real
+        run env --default-signal=INT OUTCOME="$outcome" ./script/test/test.sh --system-real
         assert_failure "$expected"
         run cat "$CALLS"
         assert_line --regexp '^image rm worktool-system-real:run-'
