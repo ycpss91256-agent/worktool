@@ -31,7 +31,7 @@ verify_run() {
     wait "${monitor}" || rc=$?
     if [[ -n "${interrupted}" ]]; then
         trap '' INT TERM HUP
-        if ! verify_interrupt_group "${monitor}" "${interrupted}"; then
+        if ! verify_interrupt_group "${monitor}" "${interrupted}" "$kill_after"; then
             if ! verify_group_running "${monitor}"; then wait "${monitor}" || rc=$?; fi
             verify_restore_signals "" "${saved_int}" "${saved_term}" "${saved_hup}"
             return 1
@@ -72,7 +72,11 @@ verify_wait_docker() {
 # Treat a failed stop as unsafe even if the emergency KILL succeeds.
 verify_interrupt_group() {
     local monitor="$1" signal="$2" rc=0
-    verify_stop_group "${monitor}" "${signal}" || rc=1
+    if (( ${3:-1} > 1 )); then
+        verify_stop_group "$monitor" "$signal" "$3" || rc=1
+    else
+        verify_stop_group "${monitor}" "${signal}" || rc=1
+    fi
     if [[ "${rc}" -ne 0 ]] || verify_group_running "${monitor}"; then
         log_error "verify_run: group stop unconfirmed (pgid=${monitor}); configuration restore refused; inspect retained verification state before recovery"
         verify_kill_group "${monitor}" || rc=1
@@ -108,6 +112,12 @@ verify_stop_group() {
     local monitor="$1" signal="$2" attempt
     if ! kill -s "${signal}" -- "-${monitor}" 2>/dev/null; then
         return 0
+    fi
+    if (( ${3:-1} > 1 )); then
+        verify_wait_docker "$monitor" "$3"
+        verify_group_running "$monitor" || return 0
+        verify_kill_group "$monitor"
+        return $?
     fi
     for ((attempt=0; attempt<20; attempt++)); do
         if ! kill -0 -- "-${monitor}" 2>/dev/null; then
