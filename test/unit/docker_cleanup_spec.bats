@@ -202,3 +202,15 @@ SH
     assert_line --partial 'other:runner '
     refute_line --regexp '^build|^image rm'
 }
+
+@test "verify-all forwards external runners without claiming their tags" {
+    run env TEST_IMAGE=outside:test GHOSTTY_IMAGE=outside:ghostty GHOSTTY_IMAGE_PREBUILT=1 \
+        SYSTEM_REAL_IMAGE=outside:real just test verify-all
+    assert_success
+    run grep 'just test accept-all' "$CALLS"
+    assert_output --partial 'TEST_IMAGE=outside:test'
+    assert_output --partial 'GHOSTTY_IMAGE=outside:ghostty'
+    assert_output --partial 'SYSTEM_REAL_IMAGE=outside:real'
+    run cat "$CALLS"
+    refute_line --regexp '^image rm (outside|worktool-ghostty|worktool-system-real)'
+}
