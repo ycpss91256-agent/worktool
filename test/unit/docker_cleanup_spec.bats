@@ -345,3 +345,44 @@ SH
     read -r lock <"$CALLS.path"
     assert [ ! -e "$lock" ]
 }
+
+_orphan_fixture() {
+    mkdir -p "$BATS_TEST_TMPDIR/repo/.agents/state"
+    cp justfile "$BATS_TEST_TMPDIR/repo/"
+    cp -R script lib "$BATS_TEST_TMPDIR/repo/"
+    cd "$BATS_TEST_TMPDIR/repo" || return 1
+    cat >"$BATS_TEST_TMPDIR/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+case "$1 $2" in
+    'container ls')
+        for id in aaa bbb ccc; do
+            echo "$id buildx_buildkit_worktool-run-${id}0 running moby/buildkit:buildx-stable-1"
+        done ;;
+    'image ls')
+        if [[ "$*" != *dangling=true* ]]; then
+            printf '%s\n' worktool-ghostty:run-aaa worktool-verify:run-bbb worktool-system-real:run-ccc
+        fi ;;
+    'volume ls')
+        printf '%s\n' buildx_buildkit_worktool-run-{aaa,bbb,ccc}0_state ;;
+    'buildx rm') exit "${BUILDX_RC:-0}" ;;
+esac
+SH
+    touch .agents/state/worktool-run-aaa.lock
+    exec 8>.agents/state/worktool-run-bbb.lock
+    flock -n 8
+}
+
+@test "manual cleanup reclaims an unlocked running builder and protects live and unknown owners" {
+    _orphan_fixture
+    run just clean docker --all
+    assert_success
+    assert_output --partial 'docker buildx rm worktool-run-ccc'
+    run cat "$CALLS"
+    assert_line 'buildx rm worktool-run-aaa'
+    assert_line 'image rm worktool-ghostty:run-aaa'
+    refute_line --regexp '(rm|stop) .*(bbb|ccc)'
+    refute_line --regexp '^volume rm .*aaa'
+    assert [ ! -e .agents/state/worktool-run-aaa.lock ]
+    assert [ -f .agents/state/worktool-run-bbb.lock ]
+}
