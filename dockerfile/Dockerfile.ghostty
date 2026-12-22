@@ -11,9 +11,7 @@
 # system-real runner (dockerfile/Dockerfile.system-real).
 #
 # Usage:
-#   docker build -t worktool-ghostty:local -f dockerfile/Dockerfile.ghostty .
-#   docker run --rm -v "$PWD:/source" -w /source worktool-ghostty:local \
-#     ./script/test/test.sh --ci-integration-ghostty
+#   just test integration
 
 # Every version is pinned. UBUNTU_TAG is the ONLY release that ships
 # ghostty in its archive (universe); BATS_* / ALPINE_TAG match

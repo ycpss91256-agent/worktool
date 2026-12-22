@@ -36,16 +36,13 @@
 # container / image / volume the test creates lives in the nested daemon,
 # whose /var/lib/docker is an anonymous volume the dind image declares, so
 # `--rm` destroys all of it with the runner: nothing the test creates reaches
-# the host daemon. What the host daemon does keep is this runner image itself
-# (worktool-system-real:local, plus its docker:dind base layers) and the
-# Docker build cache - the same footprint as worktool-test:local.
+# the host daemon. The launcher removes the run-tagged runner image and
+# its private builder (including the cache volume) on exit.
 # --privileged is used ONLY for this runner (test.sh --system-real, CI job
 # test-system-real).
 #
 # Usage:
-#   docker build -t worktool-system-real:local -f dockerfile/Dockerfile.system-real .
-#   docker run --rm --privileged -v "$PWD:/source" -w /source \
-#     worktool-system-real:local ./script/test/system-real-entry.sh
+#   just test system-real
 
 # Every version is pinned. DOCKER_DIND_TAG is the official docker image's
 # dind variant (alpine based); its engine binaries and dind helpers are
