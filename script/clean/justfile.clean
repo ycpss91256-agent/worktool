@@ -1,0 +1,10 @@
+set working-directory := '../..'
+set positional-arguments
+
+# List cleanup commands.
+default:
+    @just --justfile script/clean/justfile.clean --list
+
+# List and remove unused worktool Docker resources (--all includes shared images).
+docker *args:
+    ./script/clean/docker.sh "$@"

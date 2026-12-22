@@ -17,6 +17,8 @@ mod? test 'script/test/justfile.test'
 mod? box 'script/box/justfile.box'
 # Developer tools; just --list dev lists its recipes.
 mod? dev '.agents/script/justfile.dev'
+# Remove unused Docker resources; just --list clean lists its recipes.
+mod? clean 'script/clean/justfile.clean'
 
 # Default: list the namespaces.
 default:
