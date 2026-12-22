@@ -668,7 +668,7 @@ _pl_launch_checks() {
          (contains("setsid") and contains("nohup") and contains("disown") and contains("trailing &") and
           contains("run_in_background") and contains("bash -c wrapper") and contains("run script")),
          (contains("setsid nohup bash -c") or contains("until [ -s") or contains("<暫存檔>") | not),
-         contains("at most 25"), (contains("just clean docker") and contains("per-issue") and (contains("docker stop") | not)), contains("tail -n 80")]' <<<"${json}"
+         contains("at most 25"), (test("docker ps --filter volume=.*docker stop.*just clean docker") and contains("Never create per-issue tags")), contains("tail -n 80")]' <<<"${json}"
 }
 
 @test "pr-loop (node): codex implement and fix run bounded foreground calls that resume the same session (#453)" {
@@ -6113,4 +6113,11 @@ _handover_approval_replies() {
     digest="$(sha256sum "${REPO_ROOT}/lib/ci_prior_run.sh")"
     run jq -r '.routing.source_sha' "${REPO_ROOT}/test/unit/fixture/handover-approval-1210.json"
     assert_output "${digest%% *}"
+}
+
+@test "discuss stops leftover test containers before cleanup and forbids per-issue tags" {
+    _discuss_run "$(_discuss_replies)"
+    run jq -e '.calls[] | select(.role | startswith("codex:")) | .prompt |
+        test("docker ps --filter volume=.*docker stop.*just clean docker") and contains("Never create per-issue tags")' <<<"$output"
+    assert_success
 }
