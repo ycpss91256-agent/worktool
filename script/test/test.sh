@@ -299,7 +299,7 @@ _ensure_image() {
         return 0
     fi
     _info "building test image ${TEST_IMAGE}"
-    docker build -t "${TEST_IMAGE}" -f "${DOCKERFILE}" "${REPO_ROOT}" \
+    docker_shared_image "${TEST_IMAGE}" "${DOCKERFILE}" "${REPO_ROOT}" \
         || _die "docker build failed"
 }
 
