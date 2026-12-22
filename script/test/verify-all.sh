@@ -40,7 +40,7 @@ source "${REPO_ROOT}/lib/docker_run.sh"
 # shellcheck source=docker_verify.sh
 source "${REPO_ROOT}/lib/docker_verify.sh"
 docker_verify_prepare
-if [[ ${SYSTEM_REAL_IMAGE_PREBUILT:-} != 1 ]]; then
+if [[ ${SYSTEM_REAL_IMAGE_PREBUILT:-} != 1 && ${SYSTEM_REAL_IMAGE:-worktool-system-real:local} == worktool-system-real:local ]]; then
     SYSTEM_REAL_IMAGE="worktool-system-real:$WT_TAG"
     WT_IMAGES+=("$SYSTEM_REAL_IMAGE")
     docker_client build --builder "$WT_BUILDER" --load --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
