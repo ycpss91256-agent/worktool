@@ -19,8 +19,9 @@ if (( help )); then
 Usage: just clean docker [--all]
 List before removing stopped worktool runners, temporary images and private
 builder state. Skip active runs and builders with unknown ownership.
-Only an unlocked worktree lock proves that a builder was abandoned. Keep worktool-test:local and
-worktool-agent:local and worktool-rootless-home:* unless --all is given and they are unused.
+Only an unlocked worktree lock proves that a builder was abandoned.
+By default, keep worktool-test:local, worktool-agent:local and all
+worktool-rootless-home:* images. Use --all to remove unused images in this list.
 HELP
     exit 0
 fi
@@ -102,7 +103,6 @@ while read -r id; do
     [[ "$id" == sha256:* ]] || continue
     plan image "$id"
 done <<<"$dangling"
-
 
 # A different HOME cannot see the instance. Only touch daemon objects
 # from the exact UUID inventory whose local worktree lock we hold.
