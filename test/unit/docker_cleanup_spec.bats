@@ -214,3 +214,21 @@ SH
     run cat "$CALLS"
     refute_line --regexp '^image rm (outside|worktool-ghostty|worktool-system-real)'
 }
+
+@test "TERM during builder creation removes the newly registered builder" {
+    cat >"${BATS_TEST_TMPDIR}/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+if [[ "$1 $2" == 'buildx create' ]]; then
+    kill -TERM "$PPID"
+fi
+SH
+    run ./script/test/test.sh --system-real
+    assert_failure 143
+    local builder
+    builder=$(awk '/^buildx create / {print $NF}' "$CALLS")
+    assert [ -n "$builder" ]
+    run cat "$CALLS"
+    assert_line "buildx rm $builder"
+    refute_line --regexp '^build '
+}
