@@ -168,3 +168,26 @@ SH
         fi
     done
 }
+
+@test "a Docker client forwarding TERM cannot delay container stop until the workload exits" {
+    cat >"${BATS_TEST_TMPDIR}/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+if [[ "$1" == run ]]; then
+    trap '' TERM
+    kill -TERM "$PPID"
+    for ((n=0; n<30; n++)); do
+        [[ ! -e "$CALLS.stopped" ]] || exit 0
+        sleep 0.05
+    done
+    echo exhausted >>"$CALLS"
+elif [[ "$1 $2" == 'container stop' ]]; then
+    touch "$CALLS.stopped"
+fi
+SH
+    run env TEST_IMAGE_PREBUILT=1 ./script/test/test.sh --unit
+    assert_failure 143
+    run cat "$CALLS"
+    refute_line exhausted
+    assert_line --regexp '^container stop .*worktool-run-'
+}
