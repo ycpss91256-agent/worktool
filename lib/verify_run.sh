@@ -3,7 +3,7 @@
 # status, including 137; only an actual deadline is normalized to 124.
 verify_run() {
     local budget="$1" rc=0 monitor state run_id="" interrupted=""
-    local kill_after=1
+    local kill_after=1 docker_marker=""
     local saved_int saved_term saved_hup
     saved_int="$(trap -p INT)"
     saved_term="$(trap -p TERM)"
@@ -12,13 +12,15 @@ verify_run() {
     state="$(mktemp -d "${VERIFY_RUN_GUARD_DIR:-${TMPDIR:-/tmp}}/verify-run.XXXXXXXX")" || return 1
     if [[ "$1" == just && "${2:-}" == test ]]; then
         run_id="${state##*/}"
+        docker_marker="${state}/docker-session"
         # Allow 5s for docker stop, then 10s for image and builder removal.
         kill_after=15
     fi
     trap 'interrupted=INT' INT
     trap 'interrupted=TERM' TERM
     trap 'interrupted=HUP' HUP
-    WORKTOOL_TEST_RUN_ID="${run_id}" state="${state}" timeout -k "${kill_after}" "${budget}" bash -c "
+    WORKTOOL_TEST_RUN_ID="${run_id}" WORKTOOL_VERIFY_DOCKER_MARKER="$docker_marker" \
+        state="${state}" timeout -k "${kill_after}" "${budget}" bash -c "
         mark_deadline() { touch \"\${state}/deadline\"; }
         trap mark_deadline TERM
         trap ':' INT HUP
@@ -29,6 +31,9 @@ verify_run() {
     " _ "$@" &
     monitor=$!
     wait "${monitor}" || rc=$?
+    # A just recipe without a Docker launcher may have unrelated descendants
+    # ignoring TERM. Never extend their lifetime for Docker cleanup.
+    if [[ ! -f "$docker_marker" ]]; then kill_after=1; fi
     if [[ -n "${interrupted}" ]]; then
         trap '' INT TERM HUP
         if ! verify_interrupt_group "${monitor}" "${interrupted}" "$kill_after"; then
@@ -40,7 +45,7 @@ verify_run() {
     fi
     if [[ -n "${interrupted}" || "${rc}" -eq 124 || -e "${state}/deadline" ]]; then
         # timeout can exit as soon as its direct child dies, before test.sh.
-        if [[ -z "$interrupted" && -n "$run_id" ]]; then
+        if [[ -z "$interrupted" && "$kill_after" -gt 1 ]]; then
             verify_wait_docker "$monitor" "$kill_after"
         fi
         if [[ -z "${interrupted}" ]] && ! verify_kill_group "${monitor}"; then

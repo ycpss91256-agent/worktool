@@ -1561,6 +1561,9 @@ main() {
         # shellcheck source=docker_run.sh
         source "${REPO_ROOT}/lib/docker_run.sh"
         docker_session "$REPO_ROOT"
+        if [[ -n "${WORKTOOL_VERIFY_DOCKER_MARKER:-}" ]]; then
+            touch "$WORKTOOL_VERIFY_DOCKER_MARKER"
+        fi
     fi
     if [[ "${_changed}" -eq 1 ]]; then
         _run_changed "${_base}"
