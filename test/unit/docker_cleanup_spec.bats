@@ -6,6 +6,12 @@ setup() {
     cat >"${BATS_TEST_TMPDIR}/docker" <<'SH'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
+if [[ "$1" == run && "${OUTCOME:-}" == live ]]; then
+    kill -TERM "$PPID"
+    sleep 3
+    echo leaked >>"$CALLS"
+    exit 0
+fi
 if [[ "$1 $2" == "image inspect" ]]; then echo "${OLD:-}"; fi
 if [[ "$1 $2" == "image ls" && "$*" == *dangling=true* ]]; then echo "sha256:abc"; fi
 if [[ "$1" == run && -n "${OUTCOME:-}" ]]; then
@@ -83,4 +89,13 @@ SH
     assert [ "${lines[0]}" != "${lines[1]}" ]
     run cat "$CALLS"
     refute_output --partial 'rm other:external'
+}
+
+@test "TERM to the script stops its live prebuilt container without removing its image" {
+    run env OUTCOME=live TEST_IMAGE_PREBUILT=1 ./script/test/test.sh --unit
+    assert_failure 143
+    run cat "$CALLS"
+    refute_line leaked
+    assert_line --regexp '^container stop .*worktool-run-'
+    refute_output --partial 'image rm'
 }
