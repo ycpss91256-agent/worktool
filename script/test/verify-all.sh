@@ -47,7 +47,22 @@ if [[ ${SYSTEM_REAL_IMAGE_PREBUILT:-} != 1 && ${SYSTEM_REAL_IMAGE:-worktool-syst
         -t "$SYSTEM_REAL_IMAGE" -f dockerfile/Dockerfile.system-real .
 fi
 SOCKET=${DOCKER_HOST:-unix:///var/run/docker.sock}
-docker_client run --rm -e TEST_IMAGE_PREBUILT=1 -e "TEST_IMAGE=$TEST_IMAGE" \
+# Socket-launched runners outlive the acceptance container if it is killed.
+cleanup_verify_all() {
+    local ids id
+    if ids=$(docker ps -q --filter "label=worktool.parent=$WT_TAG"); then
+        while read -r id; do
+            [[ -n "$id" ]] || continue
+            docker container stop -t 5 "$id" >&2 || log_warn "cannot stop child $id"
+        done <<<"$ids"
+    else
+        log_warn "cannot list verification children for $WT_TAG"
+    fi
+    rm -rf -- "$VERIFY_CONTEXT"
+    docker_run_cleanup
+}
+trap cleanup_verify_all EXIT
+docker_client run --rm -e "WORKTOOL_VERIFY_PARENT=$WT_TAG" -e TEST_IMAGE_PREBUILT=1 -e "TEST_IMAGE=$TEST_IMAGE" \
     -e GHOSTTY_IMAGE_PREBUILT=1 -e "GHOSTTY_IMAGE=$GHOSTTY_IMAGE" \
     -e SYSTEM_REAL_IMAGE_PREBUILT=1 -e "SYSTEM_REAL_IMAGE=${SYSTEM_REAL_IMAGE:-worktool-system-real:local}" \
     -e GH_TOKEN -e CI \

@@ -94,6 +94,10 @@ if [[ -n "${WORKTOOL_TEST_RUN_ID:-}" ]]; then
     TEST_RUN_LABEL=(--label "worktool.verify-run=${WORKTOOL_TEST_RUN_ID}")
 fi
 
+if [[ -n "${WORKTOOL_VERIFY_PARENT:-}" ]]; then
+    TEST_RUN_LABEL+=(--label "worktool.parent=$WORKTOOL_VERIFY_PARENT")
+fi
+
 # Docker-in-docker runner for the real-engine system group (built on demand;
 # never shared with the other gates, since it is the only --privileged one).
 SYSTEM_REAL_IMAGE="${SYSTEM_REAL_IMAGE:-worktool-system-real:local}"
