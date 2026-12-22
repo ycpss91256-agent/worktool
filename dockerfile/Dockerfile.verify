@@ -1,9 +1,5 @@
-# Non-real-machine acceptance environment (#363), built on each native runner
-# after loading worktool-test:local and building Dockerfile.ghostty.
-# Keep the real Ghostty used by integration and reuse the checksum-verified
-# distrobox scripts from the test image rather than pinning a second copy.
-FROM worktool-test:local AS distrobox
-FROM worktool-ghostty:local
+# Appended to Dockerfile.ghostty by lib/docker_verify.sh.
+FROM ghostty
 
 # Docker CLI uses the runner's socket; no daemon runs in this container.
 # gh + jq read acceptance evidence; just drives the actual user entry;
@@ -26,7 +22,7 @@ RUN apt-get update && \
         time \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=distrobox /usr/local/bin/distrobox* /usr/local/bin/
+ADD distrobox.tar /usr/local/bin/
 
 # Check capabilities rather than a version number: evidence 6.1 needs both
 # JSON output and the name/bucket fields. Every native CI architecture runs

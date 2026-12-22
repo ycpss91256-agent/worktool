@@ -34,7 +34,7 @@ RUN apk add --no-cache git && \
 
 # Final stage: Ubuntu 26.04 (resolute), the release whose universe
 # component carries ghostty 1.3.0 for both amd64 and arm64.
-FROM ubuntu:${UBUNTU_TAG}
+FROM ubuntu:${UBUNTU_TAG} AS ghostty
 ENV DEBIAN_FRONTEND=noninteractive
 # APT_MIRROR (issue #843): CI's Ubuntu mirror for this build (the amd64
 # legs name the runner-local one); empty = the image's own sources, so a

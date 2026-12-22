@@ -14,22 +14,28 @@ if [[ "${HELP}" == 1 ]]; then
     exit 0
 fi
 cd "${REPO_ROOT}"
-just test build
-docker build --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
-    -t worktool-ghostty:local -f dockerfile/Dockerfile.ghostty .
-docker build -t worktool-verify:local -f dockerfile/Dockerfile.verify .
+# shellcheck source-path=SCRIPTDIR/../../lib
+# shellcheck source=log.sh
+source "${REPO_ROOT}/lib/log.sh"
+# shellcheck source=docker_run.sh
+source "${REPO_ROOT}/lib/docker_run.sh"
+# shellcheck source=docker_verify.sh
+source "${REPO_ROOT}/lib/docker_verify.sh"
+docker_verify_prepare
 mkdir -p .agents/state
 FIXTURE="$(mktemp -d "${REPO_ROOT}/.agents/state/verify-env.XXXXXX")"
 cleanup() {
-    docker run --rm -v "${FIXTURE}:/checkout" worktool-verify:local -c \
-        'find /checkout -mindepth 1 -delete'
-    rmdir "${FIXTURE}"
+    docker run --rm -v "${FIXTURE}:/checkout" "$VERIFY_IMAGE" -c \
+        'find /checkout -mindepth 1 -delete' || log_warn 'cannot clear verify checkout'
+    rmdir "${FIXTURE}" || log_warn "cannot remove $FIXTURE"
+    rm -rf -- "$VERIFY_CONTEXT"
+    docker_run_cleanup
 }
 trap cleanup EXIT
 # A standalone Git checkout models actions/checkout without depending on
 # linked-worktree metadata outside the bind mount. Match the runner's uid.
-docker run --rm -v "${FIXTURE}:/checkout" worktool-verify:local -c \
+docker_client run --rm -v "${FIXTURE}:/checkout" "$VERIFY_IMAGE" -c \
     'chown 0:0 /checkout && git init -q /checkout && printf "tracked\n" > /checkout/tracked &&
      git -C /checkout add tracked && chown -R 1001:1001 /checkout'
-docker run --rm -v "${FIXTURE}:/checkout" -v "${REPO_ROOT}:/source:ro" \
-    -w /checkout worktool-verify:local -c 'bats /source/test/verify-env/checkout.bats'
+docker_client run --rm -v "${FIXTURE}:/checkout" -v "${REPO_ROOT}:/source:ro" \
+    -w /checkout "$VERIFY_IMAGE" -c 'bats /source/test/verify-env/checkout.bats'
