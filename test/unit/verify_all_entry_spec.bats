@@ -17,7 +17,7 @@ load "${BATS_TEST_DIRNAME}/../helper/common"
 setup() {
     FIXTURE_ROOT="${BATS_TEST_TMPDIR}/plain repo"
     mkdir -p "${FIXTURE_ROOT}"
-    cp -R "${REPO_ROOT}/script" "${REPO_ROOT}/lib" "${FIXTURE_ROOT}/"
+    cp -R "${REPO_ROOT}/script" "${REPO_ROOT}/lib" "${REPO_ROOT}/dockerfile" "${FIXTURE_ROOT}/"
     git -C "${FIXTURE_ROOT}" init -q
     git -C "${FIXTURE_ROOT}" add .
     git -C "${FIXTURE_ROOT}" -c user.name=Fixture \
@@ -26,6 +26,7 @@ setup() {
     mkdir -p "${bin}"
     cat >"${bin}/docker" <<'EOF'
 #!/usr/bin/env bash
+[[ "$*" == *accept-all* ]] || exit 0
 printf '%s\n' "$@" >"${FAKE_DOCKER_ARGS}"
 EOF
     chmod +x "${bin}/docker"
@@ -41,11 +42,16 @@ EOF
     run cat "${FAKE_DOCKER_ARGS}"
     assert_line "${linked}:${linked}"
     assert_line "${FIXTURE_ROOT}/.git:${FIXTURE_ROOT}/.git:ro"
-    assert_line 'worktool-verify:local'
+    assert_line --regexp "^worktool-verify:run-"
+    assert_line "TEST_IMAGE_PREBUILT=1"
+    assert_line "SYSTEM_REAL_IMAGE_PREBUILT=1"
+    assert_line "GHOSTTY_IMAGE_PREBUILT=1"
+    assert_line --regexp "^GHOSTTY_IMAGE=worktool-ghostty:run-"
+    assert_line --regexp "^SYSTEM_REAL_IMAGE=worktool-system-real:run-"
     assert_line 'just test accept-all'
     assert_line '/var/run/docker.sock:/var/run/docker.sock'
     local name
-    for name in TEST_IMAGE_PREBUILT GH_TOKEN CI WORKTOOL_VERIFY_GATE_RUN \
+    for name in GH_TOKEN CI WORKTOOL_VERIFY_GATE_RUN \
         WORKTOOL_VERIFY_GATE_SHA WORKTOOL_VERIFY_GATE_REPO; do
         assert_line "${name}"
     done

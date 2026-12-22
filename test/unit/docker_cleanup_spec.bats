@@ -110,3 +110,17 @@ SH
     assert_line --regexp '^buildx rm worktool-run-'
     refute_output --partial 'rm worktool-test'
 }
+
+@test "nested verification uses the outer run images and only the outer run disposes of them" {
+    run env TEST_IMAGE_PREBUILT=1 just test verify-all
+    assert_success
+    local role tag
+    for role in system-real ghostty verify; do
+        tag=$(grep -oE "worktool-$role:run-[a-z0-9-]+" "$CALLS" | head -1)
+        assert [ -n "$tag" ]
+        run grep 'just test accept-all' "$CALLS"
+        assert_output --partial "$tag"
+        run grep -c "^image rm $tag$" "$CALLS"
+        assert_output 1
+    done
+}
