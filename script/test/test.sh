@@ -71,6 +71,12 @@ set -euo pipefail
 # --- Paths -------------------------------------------------------------------
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
+# shellcheck source-path=SCRIPTDIR/../../lib
+# shellcheck source=log.sh
+source "${REPO_ROOT}/lib/log.sh"
+# shellcheck source=docker_run.sh
+source "${REPO_ROOT}/lib/docker_run.sh"
+WT_BUILDER=""
 
 # Image tag for the test container. Overridable for CI (prebuilt + loaded).
 TEST_IMAGE="${TEST_IMAGE:-worktool-test:local}"
@@ -386,9 +392,12 @@ _ensure_system_real_image() {
         _info "using prebuilt system-real runner image ${SYSTEM_REAL_IMAGE}"
         return 0
     fi
+    docker_run_begin || _die "cannot create worktool builder"
+    SYSTEM_REAL_IMAGE="worktool-system-real:${WT_TAG}"
+    WT_IMAGES+=("$SYSTEM_REAL_IMAGE")
     _info "building system-real runner image ${SYSTEM_REAL_IMAGE}"
     docker build --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
-        -t "${SYSTEM_REAL_IMAGE}" -f "${SYSTEM_REAL_DOCKERFILE}" "${REPO_ROOT}" \
+        --builder "$WT_BUILDER" --load -t "${SYSTEM_REAL_IMAGE}" -f "${SYSTEM_REAL_DOCKERFILE}" "${REPO_ROOT}" \
         || _die "docker build of the system-real runner failed"
 }
 
