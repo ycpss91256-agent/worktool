@@ -104,13 +104,31 @@ while read -r id; do
 done <<<"$dangling"
 
 
+# A different HOME cannot see the instance. Only touch daemon objects
+# from the exact UUID inventory whose local worktree lock we hold.
+remove_builder() {
+    local builder=$1 tag=${1#worktool-} id volume
+    if ! docker buildx rm "$builder"; then
+        id=${builders[$tag]}
+        volume="buildx_buildkit_${builder}0_state"
+        if [[ -n "$id" ]]; then
+            docker container stop "$id" || return 1
+            docker container rm "$id" || return 1
+        fi
+        if grep -Fx "$volume" <<<"$volumes" >/dev/null; then
+            docker volume rm "$volume" || return 1
+        fi
+    fi
+    rm -f -- "$state_dir/$builder.lock"
+}
+
 rc=0
 for target in "${targets[@]}"; do
     read -r kind name <<<"$target"
-    if docker "$kind" rm "$name"; then
-        if [[ "$kind" == buildx ]]; then rm -f -- "$state_dir/$name.lock"; fi
+    if [[ "$kind" == buildx ]]; then
+        remove_builder "$name" || rc=1
     else
-        rc=1
+        docker "$kind" rm "$name" || rc=1
     fi
 done
 exit "$rc"
