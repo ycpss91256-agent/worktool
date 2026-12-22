@@ -426,3 +426,24 @@ SH
     assert_line 'image rm worktool-rootless-home:old'
     refute_line 'image rm worktool-rootless-home:live'
 }
+
+@test "verify interruption keeps the short grace when just test has no Docker session" {
+    cat >"$BATS_TEST_TMPDIR/just" <<'SH'
+#!/usr/bin/env bash
+trap '' TERM
+kill -TERM "$SUPERVISOR"
+sleep 3
+touch "$CALLS.late"
+SH
+    chmod +x "$BATS_TEST_TMPDIR/just"
+    cat >"$BATS_TEST_TMPDIR/supervisor" <<'SH'
+source lib/log.sh
+source lib/verify_run.sh
+export SUPERVISOR=$BASHPID
+trap "exit 143" TERM
+verify_run 20 just test
+SH
+    run timeout 30 bash "$BATS_TEST_TMPDIR/supervisor"
+    assert_failure 143
+    assert [ ! -e "$CALLS.late" ]
+}
