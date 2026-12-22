@@ -49,8 +49,12 @@ docker_client() {
 
 docker_run_begin() {
     [[ -z "$WT_BUILDER" ]] || return 0
-    docker buildx create --driver docker-container --name "worktool-$WT_TAG" >/dev/null || return 1
+    # A pending signal runs before Bash executes the next assignment.
     WT_BUILDER="worktool-$WT_TAG"
+    if ! docker buildx create --driver docker-container --name "$WT_BUILDER" >/dev/null; then
+        WT_BUILDER=""
+        return 1
+    fi
 }
 
 docker_run_cleanup() {
