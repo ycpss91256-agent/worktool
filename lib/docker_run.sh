@@ -9,7 +9,7 @@ docker_session() {
     WT_CONTAINER=""
     WT_PID=""
     WT_IMAGES=()
-    trap docker_run_cleanup EXIT
+    trap 'trap "" INT TERM; docker_run_cleanup' EXIT
     trap 'docker_interrupt 130' INT
     trap 'docker_interrupt 143' TERM
 }
