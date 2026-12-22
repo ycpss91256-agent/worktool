@@ -126,6 +126,7 @@ SH
 }
 
 @test "clean docker lists first, skips live runs and unrelated resources, and reserves local tags for --all" {
+    _cleanup_checkout
     cat >"${BATS_TEST_TMPDIR}/docker" <<'SH'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
@@ -346,11 +347,15 @@ SH
     assert [ ! -e "$lock" ]
 }
 
-_orphan_fixture() {
+_cleanup_checkout() {
     mkdir -p "$BATS_TEST_TMPDIR/repo/.agents/state"
     cp justfile "$BATS_TEST_TMPDIR/repo/"
     cp -R script lib "$BATS_TEST_TMPDIR/repo/"
     cd "$BATS_TEST_TMPDIR/repo" || return 1
+}
+
+_orphan_fixture() {
+    _cleanup_checkout
     cat >"$BATS_TEST_TMPDIR/docker" <<'SH'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
@@ -401,6 +406,7 @@ SH
 }
 
 @test "only --all removes unused rootless home images" {
+    _cleanup_checkout
     cat >"$BATS_TEST_TMPDIR/docker" <<'SH'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
