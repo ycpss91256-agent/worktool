@@ -236,6 +236,7 @@ _fake_repo() {
     FAKE="${BATS_TEST_TMPDIR}/fake"
     mkdir -p "${FAKE}/script/agent" "${FAKE}/dockerfile"
     cp "${REPO_ROOT}/script/agent/codex.sh" "${FAKE}/script/agent/codex.sh"
+    cp -R "${REPO_ROOT}/lib" "${FAKE}/lib"
     : >"${FAKE}/dockerfile/Dockerfile.agent"
 }
 
@@ -563,4 +564,13 @@ STUB
     assert_success
     run grep -F 'docker buildx version' "${DOCKERFILE}"
     assert_success
+}
+
+@test "agent builds with the shared input label and releases its builder before launching Codex" {
+    _run_agent CODEX_HOME="${BATS_TEST_TMPDIR}/ch"
+    assert_success
+    run grep -E '^worktool.input=|^rm$|^CALL run$' "$LOG"
+    assert_line --index 0 --regexp '^worktool\.input=[a-f0-9]{64}$'
+    assert_line --index 1 rm
+    assert_line --index 2 'CALL run'
 }
