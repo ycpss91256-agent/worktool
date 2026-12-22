@@ -53,7 +53,7 @@ M1-M17 依序、不可跨越,每個 milestone 之間有人類審核 gate;M1、M2
 ## 前置需求
 
 - **docker**:目前使用者可直接執行(`docker run --rm hello-world` 能成功),
-  不需要 `sudo`。
+  不需要 `sudo`。本機建置映像需要 Docker Buildx（`docker buildx version`）。
 - **just**:使用者介面(下方)。M4 host bootstrap 起由 install script 一併安裝;
   在那之前請自行安裝。
 - host **不需要** distrobox:測試用的 distrobox 已鎖定版本、烘進 Docker 測試映像;
@@ -73,6 +73,7 @@ justfile 只是薄轉發器,參數驗證與 `--help` 都在腳本(決策與完�
 |------|------|
 | `just test` | 跑 CI 會跑的**全部**:lint、unit、matrix、integration、system、acceptance、system-real,依序,遇到第一個失敗即停(`system-real` 最後:docker-in-docker、`--privileged`、慢) |
 | `just test build` | 建置測試映像(選用;gate 會按需自動建) |
+| `just clean docker [--all]` | 列出並移除未使用的 worktool 資源。預設保留 `worktool-test:local` 和 `worktool-agent:local`，加 `--all` 會一併移除未使用的共用映像。 |
 | `just test lint` | ShellCheck gate(Docker 內) |
 | `just test unit` / `matrix` / `integration` / `system` / `system-real` / `acceptance` | 只跑那一層測試(`integration` 跑兩組:預設組在測試映像內,ghostty 組在 ubuntu:26.04 的 ghostty 映像內,不需顯示器) |
 | `just test selfcheck [--root <repo>]` | 交付自檢(`script/test/selfcheck.sh`) |

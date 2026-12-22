@@ -531,6 +531,8 @@ just test selfcheck
 
 本機建置需要 Docker Buildx。每輪使用獨立的 `docker-container` builder，結束時連同快取移除。
 `worktool-test:local` 與 `worktool-agent:local` 依 Dockerfile 的 SHA-256 標籤重用。
+`just test build` 不強制重建，`alpine:latest` 等上游更新不會改變雜湊。
+要重新抓取基底，先等測試和 agent 結束，再執行 `just clean docker --all` 與 `just test build`。下一次啟動 agent 時也會重建其映像。
 `just test build` 可預先準備測試映像。Ghostty、system-real、verify 使用 `run-<uuid>`，
 成功、失敗、INT、TERM 都清理本輪資源，外部預建映像由提供者管理。
 `just test verify-env` 和 `just test verify-all` 各自建置，後者提供預建映像給內層測試。
@@ -543,7 +545,7 @@ just test selfcheck
 則以 `docker run --rm --privileged` 啟動 DinD runner,由 runner 入口
 `script/test/system-real-entry.sh` 起巢狀 dockerd、等 `docker info` 就緒後再呼叫
 `--ci-system-real`,結束時清理盒子並停掉 dockerd(巢狀 daemon 內的一切隨 runner
-容器銷毀;host daemon 只留 runner 映像與建置快取;入口對 `docker info` /
+容器銷毀;本機會清除本輪 runner 映像與建置快取;入口對 `docker info` /
 `docker ps` / `distrobox rm` / `docker rm` 的每一次呼叫都各自包在 `timeout` 內,
 等待迴圈以 `WORKTOOL_DOCKERD_READY_TIMEOUT` 為權威總期限——就緒探測失敗或成功都一樣:
 探測成功後的引擎資訊查詢只拿得到**剩餘**的就緒預算,預算用完就直接略過並說明,

@@ -888,7 +888,7 @@ matrix、integration、system、acceptance、system-real,遇到第一個失敗�
 不跑;justfile 本身不印 usage,說明由腳本提供(`just test help`,底層
 `./script/test/test.sh --help`)。
 
-- `just test build` 是選用的:後面的 gate 若發現映像不存在會自動建。想先暖快取、或快速驗
+- `just test build` 是選用的:後面的 gate 若發現映像不存在會自動建。想先建好映像、或快速驗
   Dockerfile 有沒有壞掉,才需要先手動 `just test build`。`just test system-real` 每次都會
   建 `worktool-system-real:run-<uuid>` runner 映像,並以 `docker run --rm
   --privileged` 執行;這是唯一需要 `--privileged` 的 gate。結束後,測試在巢狀 daemon
