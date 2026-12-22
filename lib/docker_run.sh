@@ -9,6 +9,8 @@ docker_run_begin() {
     WT_BUILDER="worktool-${WT_TAG}"
     WT_IMAGES=()
     trap docker_run_cleanup EXIT
+    trap "exit 130" INT
+    trap "exit 143" TERM
     docker buildx create --driver docker-container --name "$WT_BUILDER" >/dev/null
 }
 
