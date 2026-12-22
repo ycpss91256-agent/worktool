@@ -7,6 +7,7 @@ setup() {
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
 if [[ "$1 $2" == "image inspect" ]]; then echo "${OLD:-}"; fi
+if [[ "$1 $2" == "image ls" && "$*" == *dangling=true* ]]; then echo "sha256:abc"; fi
 if [[ "$1" == run && -n "${OUTCOME:-}" ]]; then
     case "$OUTCOME" in
         INT|TERM) kill -s "$OUTCOME" "$PPID" ;;
