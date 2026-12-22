@@ -18,7 +18,8 @@ if (( help )); then
     cat <<'HELP'
 Usage: just clean docker [--all]
 List before removing stopped worktool runners, temporary images and private
-builder state. List and skip active runs. Keep worktool-test:local and
+builder state. Skip active runs and builders with unknown ownership.
+Only an unlocked worktree lock proves that a builder was abandoned. Keep worktool-test:local and
 worktool-agent:local unless --all is given and they are unused.
 HELP
     exit 0
@@ -30,7 +31,7 @@ containers=$(docker container ls -a --no-trunc --format '{{.ID}} {{.Names}} {{.S
 images=$(docker image ls --format '{{.Repository}}:{{.Tag}}')
 dangling=$(docker image ls --no-trunc -q --filter dangling=true --filter label=worktool.input)
 volumes=$(docker volume ls -q)
-declare -A busy=()
+declare -A busy=() builders=()
 targets=()
 plan() {
     if [[ -n "${busy[$2]:-}" || -n "${busy[${3:-none}]:-}" ]]; then
@@ -43,16 +44,49 @@ plan() {
 
 while read -r id name state image; do
     [[ -n "$id" ]] || continue
+    if [[ "$name" =~ ^buildx_buildkit_worktool-(run-[a-f0-9-]+)0$ ]]; then
+        builders[${BASH_REMATCH[1]}]=$id
+        continue
+    fi
     case "$state" in exited|dead) continue ;; esac
     busy[$image]=1
-    if [[ "$name" =~ ^buildx_buildkit_worktool-(run-[a-f0-9-]+)0$ || "$name" =~ ^worktool-(run-[a-f0-9-]+)$ ]]; then
+    if [[ "$name" =~ ^worktool-(run-[a-f0-9-]+)$ ]]; then
         busy[${BASH_REMATCH[1]}]=1
         log_info "skip active container $name"
     fi
 done <<<"$containers"
+while read -r volume; do
+    [[ "$volume" =~ ^buildx_buildkit_worktool-(run-[a-f0-9-]+)0_state$ ]] || continue
+    tag=${BASH_REMATCH[1]}
+    builders[$tag]=${builders[$tag]:-}
+done <<<"$volumes"
+
+# A stopped launcher can also leave just a Buildx instance in this HOME.
+state_dir="$REPO_ROOT/.agents/state"
+for lock in "$state_dir"/worktool-run-*.lock; do
+    [[ -f "$lock" && "${lock##*/}" =~ ^worktool-(run-[a-f0-9-]+)\.lock$ ]] || continue
+    tag=${BASH_REMATCH[1]}
+    builders[$tag]=${builders[$tag]:-}
+done
+
+# Keep acquired descriptors open until the entire removal plan has finished.
+for tag in "${!builders[@]}"; do
+    lock="$state_dir/worktool-$tag.lock"
+    if [[ ! -f "$lock" || -L "$lock" ]] || ! command -v flock >/dev/null ||
+        ! exec {fd}<"$lock"; then
+        busy[$tag]=1
+        log_info "skip unknown owner; after checking the owning worktree: docker buildx rm worktool-$tag"
+    elif ! flock -n "$fd" || [[ ! "$lock" -ef "/proc/self/fd/$fd" ]]; then
+        busy[$tag]=1
+        log_info "skip active builder worktool-$tag"
+    else
+        plan buildx "worktool-$tag" "$tag"
+    fi
+done
+
 while read -r id name state image; do
     [[ "$state" == exited || "$state" == dead ]] || continue
-    if [[ "$name" =~ ^buildx_buildkit_worktool-(run-[a-f0-9-]+)0$ || "$name" =~ ^worktool-(run-[a-f0-9-]+)$ ]]; then
+    if [[ "$name" =~ ^worktool-(run-[a-f0-9-]+)$ ]]; then
         plan container "$id" "${BASH_REMATCH[1]}"
     fi
 done <<<"$containers"
@@ -68,14 +102,15 @@ while read -r id; do
     [[ "$id" == sha256:* ]] || continue
     plan image "$id"
 done <<<"$dangling"
-while read -r volume; do
-    [[ "$volume" =~ ^buildx_buildkit_worktool-(run-[a-f0-9-]+)0_state$ ]] || continue
-    plan volume "$volume" "${BASH_REMATCH[1]}"
-done <<<"$volumes"
+
 
 rc=0
 for target in "${targets[@]}"; do
     read -r kind name <<<"$target"
-    docker "$kind" rm "$name" || rc=1
+    if docker "$kind" rm "$name"; then
+        if [[ "$kind" == buildx ]]; then rm -f -- "$state_dir/$name.lock"; fi
+    else
+        rc=1
+    fi
 done
 exit "$rc"
