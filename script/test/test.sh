@@ -289,11 +289,11 @@ _check_required_specs() {
 
 # Build the test image unless CI prebuilt it (TEST_IMAGE_PREBUILT=1).
 _ensure_image() {
-    if [[ "${TEST_IMAGE_PREBUILT:-}" == "1" ]]; then
+    if [[ "${TEST_IMAGE_PREBUILT:-}" == "1" || "$TEST_IMAGE" != worktool-test:local ]]; then
         _info "using prebuilt image ${TEST_IMAGE}"
         return 0
     fi
-    _info "building test image ${TEST_IMAGE}"
+    _info "preparing test image ${TEST_IMAGE}"
     docker_shared_image "${TEST_IMAGE}" "${DOCKERFILE}" "${REPO_ROOT}" \
         || _die "docker build failed"
 }
@@ -351,7 +351,7 @@ _run_in_container() {
 # prebuilt test-image artifact; its Dockerfile is self-contained), unless
 # CI already loaded it from its buildx cache (GHOSTTY_IMAGE_PREBUILT=1).
 _ensure_ghostty_image() {
-    if [[ "${GHOSTTY_IMAGE_PREBUILT:-}" == "1" ]]; then
+    if [[ "${GHOSTTY_IMAGE_PREBUILT:-}" == "1" || "$GHOSTTY_IMAGE" != worktool-ghostty:local ]]; then
         _info "using prebuilt ghostty image ${GHOSTTY_IMAGE}"
         return 0
     fi
@@ -386,7 +386,7 @@ _run_ghostty_in_container() {
 # test-image artifact; its Dockerfile is self-contained), unless CI already
 # loaded it from its buildx cache (SYSTEM_REAL_IMAGE_PREBUILT=1).
 _ensure_system_real_image() {
-    if [[ "${SYSTEM_REAL_IMAGE_PREBUILT:-}" == "1" ]]; then
+    if [[ "${SYSTEM_REAL_IMAGE_PREBUILT:-}" == "1" || "$SYSTEM_REAL_IMAGE" != worktool-system-real:local ]]; then
         _info "using prebuilt system-real runner image ${SYSTEM_REAL_IMAGE}"
         return 0
     fi
@@ -780,7 +780,7 @@ _run_system_real() { _run_bats_tier system-real "" -- "${SYSTEM_REAL_SPEC}"; }
 _usage_environment() {
     cat >&2 <<'EOF'
 Environment:
-  TEST_IMAGE             test image tag (default worktool-test:local)
+  TEST_IMAGE             prebuilt override (shared default worktool-test:local)
   WORKTOOL_STRESS=1      run opt-in CPU repro cases (otherwise may skip in unit)
   TEST_IMAGE_PREBUILT=1  skip the test image build (CI loads a prebuilt one)
   WORKTOOL_TEST_JOBS     bats cases to run in parallel, across and within
@@ -792,7 +792,7 @@ Environment:
                          trailing " # in N ms" timing suffix. TAP plan, status
                          and skip checks are unchanged (default: none)
   WORKTOOL_TEST_RUN_ID   label test containers with worktool.verify-run=<id>
-  SYSTEM_REAL_IMAGE      DinD runner image tag (default worktool-system-real:local)
+  SYSTEM_REAL_IMAGE      prebuilt override (CI default worktool-system-real:local)
   SYSTEM_REAL_IMAGE_PREBUILT=1
                          skip the DinD runner build (CI loads a cached one)
   WORKTOOL_SHARD_WEIGHTS repo-relative "<tier>/<spec><TAB><ms>" weights (and
@@ -801,7 +801,7 @@ Environment:
   WORKTOOL_FULL_CHECK=1  the complete check after a merge into main: specs
                          that keep a cheap PR mode run in full (passed into
                          the test container; default: unset, the PR mode)
-  GHOSTTY_IMAGE          ghostty image tag (default worktool-ghostty:local)
+  GHOSTTY_IMAGE          prebuilt override (CI default worktool-ghostty:local)
   GHOSTTY_IMAGE_PREBUILT=1
                          skip the ghostty image build (CI loads a cached one)
   WORKTOOL_APT_CACHE_DIR host dir (absolute) the real-engine box keeps its
@@ -816,13 +816,13 @@ _usage() {
     cat >&2 <<'EOF'
 Usage: test.sh [OPTION...]
 Run the worktool self-test. Everything runs inside Docker; the host only
-needs docker. With no option, every step below runs in this order and the
+needs Docker with Buildx. With no option, every step below runs in this order and the
 run stops at the first failure:
 
   lint, unit, matrix, integration, system, acceptance, system-real
 Options (each selects one step; several may be given and run in the order
 given):
-  --build         (Re)build the test image (worktool-test:local).
+  --build         Ensure the shared test image is current (worktool-test:local).
   --lint          ShellCheck over every *.sh and *.bats, in the container.
   --guards        Run the shared repository-wide unit guard specs.
   --changed [--base REF]
