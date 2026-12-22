@@ -365,7 +365,7 @@ namespace 與 recipe 前的選項），可能連純文字提及或 help 也拒�
 | --- | --- | --- | --- | --- |
 | `test` | `script/test/` | 跑全部 CI 步驟 | `help`（alias `h`） | `'../..'` |
 | `box` | `script/box/` | 列出動詞 | `help`（alias `h`） | `'../..'` |
-| `clean` | `script/clean/` | 列出動詞 | 無；各動詞用 `--help` | `x27../..x27` |
+| `clean` | `script/clean/` | 列出動詞 | 無；各動詞用 `--help` | `'../..'` |
 | `dev` | `.agents/script/` | 列出動詞 | 無；各動詞用 `--help` | `'../..'` |
 | `dev agent` | `script/agent/` | 列出動詞 | 無；各動詞用 `--help` | `'../..'` |
 | `dev worktree` | `.agents/script/worktree/` | 列出動詞 | 無；各動詞用 `--help` | `'../../..'` |
@@ -387,6 +387,7 @@ namespace 與 recipe 前的選項），可能連純文字提及或 help 也拒�
 | `just dev worktree prune-merged [args]` | 清理已合併的 linked worktree，預設預覽 |
 | `just dev agent` | 列出 agent 啟動動作 |
 | `just dev agent codex [--help] -- <Codex 參數...>` | `./script/agent/codex.sh`（在 docker 容器內用 Codex 專屬 GitHub 帳號啟動 codex；`--` 後原樣轉發） |
+| `just clean` | 列出清理動作 |
 | `just clean docker [--all]` | `./script/clean/docker.sh [args]`，先列出再刪除閒置資源，跳過並列出活躍輪次。預設保留共用映像，`--all` 連未使用的共用映像一起清除。 |
 | `just test` | `./script/test/test.sh`(全部:lint、unit、matrix、integration、system、acceptance、system-real,依序、遇錯即停) |
 | `just test verify-env [--help]` | `./script/test/verify-env.sh [args]`（建置真實驗收映像，驗證 uid 1001 bind mount 的 Git checkout 與 host 工具） |

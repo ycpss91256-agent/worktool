@@ -184,7 +184,7 @@ namespaces, generic tooling, min->max coverage」(零特例、以動作命名、
 mod? test 'script/test/justfile.test' # Self-tests in Docker and acceptance checks; just --list test lists its recipes.
 mod? box 'script/box/justfile.box' # Dev box lifecycle; just --list box lists its recipes.
 mod? dev '.agents/script/justfile.dev' # Developer tools; just --list dev lists its recipes.
-mod? clean x27script/clean/justfile.cleanx27 # Remove unused Docker resources; just --list clean lists its recipes.
+mod? clean 'script/clean/justfile.clean' # Remove unused Docker resources; just --list clean lists its recipes.
 
 # Default: list the namespaces.
 default:
