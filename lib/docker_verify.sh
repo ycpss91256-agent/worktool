@@ -4,7 +4,7 @@
 docker_verify_prepare() {
     docker_session
     VERIFY_CONTEXT=$(mktemp -d)
-    trap 'trap "" INT TERM; rm -rf -- "$VERIFY_CONTEXT"; docker_run_cleanup' EXIT
+    trap 'trap "" INT TERM HUP; rm -rf -- "$VERIFY_CONTEXT"; docker_run_cleanup' EXIT
     TEST_IMAGE=${TEST_IMAGE:-worktool-test:local}
     if [[ ${TEST_IMAGE_PREBUILT:-} != 1 && "$TEST_IMAGE" == worktool-test:local ]]; then
         docker_shared_image "$TEST_IMAGE" dockerfile/Dockerfile.test .

@@ -49,7 +49,7 @@ fi
 SOCKET=${DOCKER_HOST:-unix:///var/run/docker.sock}
 # Socket-launched runners outlive the acceptance container if it is killed.
 cleanup_verify_all() {
-    trap '' INT TERM
+    trap '' INT TERM HUP
     local ids id
     if ids=$(docker ps -q --filter "label=worktool.parent=$WT_TAG"); then
         while read -r id; do

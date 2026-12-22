@@ -9,13 +9,14 @@ docker_session() {
     WT_CONTAINER=""
     WT_PID=""
     WT_IMAGES=()
-    trap 'trap "" INT TERM; docker_run_cleanup' EXIT
+    trap 'trap "" INT TERM HUP; docker_run_cleanup' EXIT
     trap 'docker_interrupt 130' INT
     trap 'docker_interrupt 143' TERM
+    trap 'docker_interrupt 129' HUP
 }
 
 docker_interrupt() {
-    trap '' INT TERM
+    trap '' INT TERM HUP
     if [[ -n "$WT_PID" ]]; then
         if ! kill -TERM "$WT_PID" 2>/dev/null; then log_info "Docker client already exited"; fi
     fi
