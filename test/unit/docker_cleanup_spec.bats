@@ -299,13 +299,14 @@ case "$1 $2" in
     'container stop') sleep 2 ;;
 esac
 SH
-    run env MODE="$1" timeout 30 bash -c '
-        source lib/log.sh
-        source lib/verify_run.sh
-        export SUPERVISOR=$BASHPID
-        trap "exit 143" TERM
-        verify_run "$1" just test system-real
-    ' _ "$2"
+    cat >"$BATS_TEST_TMPDIR/supervisor" <<'SH'
+    source lib/log.sh
+    source lib/verify_run.sh
+    export SUPERVISOR=$BASHPID
+    trap "exit 143" TERM
+    verify_run "$1" just test system-real
+SH
+    run env MODE="$1" timeout 30 bash "$BATS_TEST_TMPDIR/supervisor" "$2"
     assert_failure "$3"
     run cat "$CALLS"
     assert_line --regexp '^container stop '
