@@ -319,3 +319,29 @@ SH
 @test "verify interruption allows Docker cleanup after a slow stop" {
     _slow_verify signal 20 143
 }
+
+@test "a builder owner holds the run lock exclusively and Docker children inherit no lock" {
+    cat >"$BATS_TEST_TMPDIR/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+if [[ "$1 $2" == "buildx create" || "$1" == build || "$1" == run || "$1 $2" == "buildx rm" ]]; then
+    if [[ "$1 $2" == "buildx create" ]]; then
+        echo ".agents/state/${!#}.lock" >"$CALLS.path"
+    fi
+    read -r lock <"$CALLS.path"
+    [[ -f "$lock" ]] || exit 5
+    for fd in /proc/self/fd/*; do
+        if [[ "$fd" -ef "$lock" ]]; then exit 6; fi
+    done
+    if flock -n "$lock" true; then exit 7; fi
+    echo checked >>"$CALLS"
+fi
+SH
+    run ./script/test/test.sh --system-real
+    assert_success
+    run grep -c '^checked$' "$CALLS"
+    assert_output 4
+    local lock
+    read -r lock <"$CALLS.path"
+    assert [ ! -e "$lock" ]
+}
