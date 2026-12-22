@@ -668,7 +668,7 @@ _pl_launch_checks() {
          (contains("setsid") and contains("nohup") and contains("disown") and contains("trailing &") and
           contains("run_in_background") and contains("bash -c wrapper") and contains("run script")),
          (contains("setsid nohup bash -c") or contains("until [ -s") or contains("<暫存檔>") | not),
-         contains("at most 25"), (contains("docker ps") and contains("docker stop")), contains("tail -n 80")]' <<<"${json}"
+         contains("at most 25"), (contains("just clean docker") and contains("per-issue") and (contains("docker stop") | not)), contains("tail -n 80")]' <<<"${json}"
 }
 
 @test "pr-loop (node): codex implement and fix run bounded foreground calls that resume the same session (#453)" {
