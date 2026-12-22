@@ -6,6 +6,7 @@ setup() {
     cat >"${BATS_TEST_TMPDIR}/docker" <<'SH'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
+if [[ "$1 $2" == "image inspect" ]]; then echo "${OLD:-}"; fi
 if [[ "$1" == run && -n "${OUTCOME:-}" ]]; then
     case "$OUTCOME" in
         INT|TERM) kill -s "$OUTCOME" "$PPID" ;;
@@ -48,4 +49,23 @@ SH
         assert_line --regexp '^image rm worktool-system-real:run-'
         assert_line --regexp '^buildx rm worktool-run-'
     done
+}
+
+@test "a shared test build replaces only a previously labeled dangling ID and reuses identical inputs" {
+    local digest
+    digest=$(sha256sum dockerfile/Dockerfile.test | cut -d' ' -f1)
+    export OLD="sha256:abc old"
+    run just test build
+    assert_success
+    run cat "$CALLS"
+    assert_line --partial "--label worktool.input=$digest"
+    assert_line --partial '--builder worktool-run-'
+    assert_line 'image rm sha256:abc'
+    refute_output --partial 'rm worktool-test:local'
+    : >"$CALLS"
+    run env OLD="sha256:def $digest" just test build
+    assert_success
+    run cat "$CALLS"
+    refute_line --regexp '^build'
+    refute_output --partial ' rm '
 }

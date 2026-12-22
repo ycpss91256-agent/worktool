@@ -44,6 +44,7 @@ setup() {
         "${RUNNER_REPO}/script/test/"
     cp "${REPO_ROOT}/justfile" "${RUNNER_REPO}/justfile"
     cp -R "${REPO_ROOT}/lib" "${RUNNER_REPO}/lib"
+    cp -R "${REPO_ROOT}/dockerfile" "${RUNNER_REPO}/dockerfile"
     cp "${REPO_ROOT}/test/helper/common.bash" "${RUNNER_REPO}/test/helper/"
     cp "${REPO_ROOT}/test/unit/test_sh_spec.bats" "${REPO_ROOT}/test/unit/ci_gate_spec.bats" \
         "${RUNNER_REPO}/test/unit/"
@@ -450,6 +451,7 @@ _prepare_git_mount_repo() {
     mkdir -p "${MOUNT_ROOT}/script/test"
     cp "${TEST_SH}" "${MOUNT_ROOT}/script/test/test.sh"
     cp -R "${REPO_ROOT}/lib" "${MOUNT_ROOT}/lib"
+    cp -R "${REPO_ROOT}/dockerfile" "${RUNNER_REPO}/dockerfile"
     git -C "${MOUNT_ROOT}" init -q
     git -C "${MOUNT_ROOT}" add .
     git -C "${MOUNT_ROOT}" -c user.name=Fixture \
