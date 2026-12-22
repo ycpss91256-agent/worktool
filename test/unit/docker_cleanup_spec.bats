@@ -99,3 +99,14 @@ SH
     assert_line --regexp '^container stop .*worktool-run-'
     refute_output --partial 'image rm'
 }
+
+@test "verify-env cleans the checkout before dropping its own verify and ghostty images" {
+    run env TEST_IMAGE_PREBUILT=1 just test verify-env
+    assert_success
+    run cat "$CALLS"
+    assert_line --regexp '^image rm worktool-verify:run-'
+    assert_line --regexp '^image rm worktool-ghostty:run-'
+    assert_line --partial 'find /checkout -mindepth 1 -delete'
+    assert_line --regexp '^buildx rm worktool-run-'
+    refute_output --partial 'rm worktool-test'
+}
