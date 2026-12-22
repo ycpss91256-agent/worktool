@@ -360,11 +360,14 @@ _ensure_ghostty_image() {
         _info "using prebuilt ghostty image ${GHOSTTY_IMAGE}"
         return 0
     fi
+    docker_run_begin || _die "cannot create worktool builder"
+    GHOSTTY_IMAGE="worktool-ghostty:${WT_TAG}"
+    WT_IMAGES+=("$GHOSTTY_IMAGE")
     _info "building ghostty image ${GHOSTTY_IMAGE}"
     # APT_MIRROR (issue #843): the Ubuntu mirror CI names; empty = the
     # image's own sources. Same knob as the CI image builds.
     docker build --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
-        -t "${GHOSTTY_IMAGE}" -f "${GHOSTTY_DOCKERFILE}" "${REPO_ROOT}" \
+        --builder "$WT_BUILDER" --load -t "${GHOSTTY_IMAGE}" -f "${GHOSTTY_DOCKERFILE}" "${REPO_ROOT}" \
         || _die "docker build of the ghostty image failed"
 }
 
