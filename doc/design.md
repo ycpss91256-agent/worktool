@@ -165,12 +165,12 @@ namespaces, generic tooling, min->max coverage」(零特例、以動作命名、
    `just box assemble --bogus` 得到的是 `assemble.sh` 自己的
    `assemble.sh: unknown option '--bogus' (see --help)`(exit 2、什麼都不跑)。
 5. **每個 module 都有自己的 `default`**;`test`、`box` 另有
-   `help`(alias `h`),`job` 有 `help`,而 `dev`、`agent`、`worktree` 由裸指令列出動詞,
+   `help`(alias `h`),`job` 有 `help`,而 `clean`、`dev`、`agent`、`worktree` 由裸指令列出動詞,
    各動詞的 `--help` 轉發給腳本。module 以 `set working-directory` 讓 recipe
    一律在 repo 根目錄執行:`script/<ns>/` 與 `.agents/script/` 用 `'../..'`,
    `.agents/script/worktree/` 用 `'../../..'`(`just` 預設以 module 檔所在目錄為 cwd)。
    每個 namespace 的完整 recipe 清單一律由 `just --list <ns>` 顯示，
-   `<ns>` 是完整 module 路徑，例如 job 的路徑是 `dev job`。`box`、`dev`、`agent`、`worktree`、`job` 的裸
+   `<ns>` 是完整 module 路徑，例如 job 的路徑是 `dev job`。`box`、`clean`、`dev`、`agent`、`worktree`、`job` 的裸
    `just <ns>` 也列出動詞;`test` 例外,裸 `just test` 會跑 CI 的全部步驟。
    `just <ns> help`(`test`、`box`、`job` 有)顯示腳本選項。
    recipe 層級的 `--help` 由 recipe 原樣轉發給腳本
@@ -184,6 +184,7 @@ namespaces, generic tooling, min->max coverage」(零特例、以動作命名、
 mod? test 'script/test/justfile.test' # Self-tests in Docker and acceptance checks; just --list test lists its recipes.
 mod? box 'script/box/justfile.box' # Dev box lifecycle; just --list box lists its recipes.
 mod? dev '.agents/script/justfile.dev' # Developer tools; just --list dev lists its recipes.
+mod? clean x27script/clean/justfile.cleanx27 # Remove unused Docker resources; just --list clean lists its recipes.
 
 # Default: list the namespaces.
 default:

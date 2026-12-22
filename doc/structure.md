@@ -11,6 +11,8 @@
 worktool/
 ├── lib/                 共用 bash helper(被 tool/box/script 腳本 source)
 │   ├── log.sh           日誌 helper:log_info / log_warn / log_error(寫入 stderr)
+│   ├── docker_run.sh    本輪容器、映像與專屬 builder 的生命週期
+│   ├── docker_verify.sh 驗收映像建置
 │   ├── manifest.sh      盒子清單 helper:manifest_name / manifest_image / manifest_validate
 │   ├── approval.sh      milestone-gate 核准判斷(純函式,不呼叫 GitHub API):approval_evaluate / approval_is_human_approval(#187)、approval_pr_from_merge_group_ref(#1148)
 │   ├── approval_gate.sh ci-passed 的核准 gate:approval_gate_run 以 gh api 取標籤與留言再交給 approval.sh(#1148)
@@ -36,6 +38,7 @@ worktool/
 │   └── herdr-wrapper.sh 盒內 PATH 上的 herdr:拒絕 update / channel set,其餘 exec 真正的二進位
 ├── tool/                host 端 GUI/驅動 install script(M11/M12 佔位,.gitkeep)
 ├── script/              腳本樹,依「動作」命名,每個動作一個目錄 = 一個 just 命名空間
+│   ├── clean/           justfile.clean 與 docker.sh，清理未使用的 worktool Docker 資源
 │   ├── test/            自我測試(just test ...)
 │   │   ├── justfile.test        `test` 命名空間:薄轉發到 test.sh / selfcheck.sh
 │   │   ├── test.sh              測試執行器:host 端旗標 --lint/--unit/.../--system-real
@@ -67,6 +70,7 @@ worktool/
 │   │   ├── setup_spec.bats       setup.sh:預設 + 每行 log、user 覆蓋、區塊只寫一次且冪等、沒有多工器決策、--auto-enter no 移除並回報、--dry-run 不寫、CLI、ghostty 執行檔偵測與 distrobox 絕對路徑(#175)(暫時 HOME)
 │   │   ├── enter_spec.bats       enter.sh:首次啟動偵測、進度行持續產生、host log、逾時 / 失敗 exit 1 並印 log 最後 20 行與復原方式、成功 / 失敗 / SIGINT / SIGTERM 後沒有遺留背景行程、TTY 原地覆寫、CLI(假 Docker、Podman 與 distrobox，#180／#1272)
 │   │   ├── status_spec.bats      status.sh:設定檔與來源、受管區塊 present / absent、distrobox 是否還跑得起來(#175)、無設定檔時的預設報告、CLI(暫時 HOME)
+│   │   ├── docker_cleanup_spec.bats  並行、中斷、預建映像及手動清理
 │   │   ├── test_sh_spec.bats     test.sh host 端 CLI:--help、未知選項、無旗標的執行順序與遇錯即停(假 docker 記錄呼叫)
 │   │   ├── selfcheck_spec.bats   selfcheck.sh CLI 與新版面下的路徑解析(script/box/assemble.sh)
 │   │   ├── ci_gate_spec.bats     test.sh 每層必要 spec 防漏:在 repo 副本上刪檔/空檔必紅、正常樹必綠
@@ -185,7 +189,7 @@ worktool/
 ├── .vscode/
 │   └── extensions.json  推薦 `hediet.vscode-drawio`:在 VS Code 內就地編輯 `doc/diagram/*.drawio.svg`
 ├── AGENTS.md            給 agent 的 repo 約定(Agent skills、決議流程、git 慣例、shell 慣例);CLAUDE.md 是指向它的 symlink
-├── justfile             使用者介面入口:三個 `mod?`(test / box / dev)+ `default`(= just --list)
+├── justfile             使用者介面入口:四個 `mod?`(test / box / dev / clean)+ `default`(= just --list)
 └── .github/workflows/
     ├── ci.yml           GitHub Actions:push / PR 到 main 時跑全部 gate + commit-email + commit-attribution + commit-refs + review-log；milestone-gate PR 加跑 verify-all，由 ci-passed 彙總；merge_group(merge queue)事件走 code 路徑(#1145);只改 PR 說明／標題／標籤時走 meta 路徑,跳過測試 tier、改要求同一 head sha 最新 code run 全綠(#688)
     ├── auto-merge.yml   `ready-to-merge` 標籤(或里程碑 PR 的維護者核准留言)觸發,以 github-actions[bot] 啟用 auto-merge(#1149)
@@ -361,6 +365,7 @@ namespace 與 recipe 前的選項），可能連純文字提及或 help 也拒�
 | --- | --- | --- | --- | --- |
 | `test` | `script/test/` | 跑全部 CI 步驟 | `help`（alias `h`） | `'../..'` |
 | `box` | `script/box/` | 列出動詞 | `help`（alias `h`） | `'../..'` |
+| `clean` | `script/clean/` | 列出動詞 | 無；各動詞用 `--help` | `x27../..x27` |
 | `dev` | `.agents/script/` | 列出動詞 | 無；各動詞用 `--help` | `'../..'` |
 | `dev agent` | `script/agent/` | 列出動詞 | 無；各動詞用 `--help` | `'../..'` |
 | `dev worktree` | `.agents/script/worktree/` | 列出動詞 | 無；各動詞用 `--help` | `'../../..'` |
@@ -382,9 +387,10 @@ namespace 與 recipe 前的選項），可能連純文字提及或 help 也拒�
 | `just dev worktree prune-merged [args]` | 清理已合併的 linked worktree，預設預覽 |
 | `just dev agent` | 列出 agent 啟動動作 |
 | `just dev agent codex [--help] -- <Codex 參數...>` | `./script/agent/codex.sh`（在 docker 容器內用 Codex 專屬 GitHub 帳號啟動 codex；`--` 後原樣轉發） |
+| `just clean docker [--all]` | `./script/clean/docker.sh [args]`，先列出再刪除閒置資源，跳過並列出活躍輪次。預設保留共用映像，`--all` 連未使用的共用映像一起清除。 |
 | `just test` | `./script/test/test.sh`(全部:lint、unit、matrix、integration、system、acceptance、system-real,依序、遇錯即停) |
 | `just test verify-env [--help]` | `./script/test/verify-env.sh [args]`（建置真實驗收映像，驗證 uid 1001 bind mount 的 Git checkout 與 host 工具） |
-| `just test verify-all [--help]` | `./script/test/verify-all.sh [args]`（與 CI 的 `verify-all` 相同，在 `worktool-verify:local` 中執行 `just test accept-all`；checkout 在容器內外同一絕對路徑，linked worktree 另以唯讀掛載 Git common dir） |
+| `just test verify-all [--help]` | `./script/test/verify-all.sh [args]`（與 CI 的 `verify-all` 相同，在 `worktool-verify:run-<uuid>` 中執行 `just test accept-all`；checkout 在容器內外同一絕對路徑，linked worktree 另以唯讀掛載 Git common dir） |
 | `just test build [args]` | `./script/test/test.sh --build [args]` |
 | `just test lint [args]` | `./script/test/test.sh --lint [args]` |
 | `just test script-layout [args]` | `./script/test/check-script-layout.sh [args]`（檢查腳本版面） |
@@ -473,7 +479,7 @@ user config 以 symlink 從 host 帶入;解析、記錄與連結規則見
     / `fish --version` 成功(fish 是 M3 #160 加的 auto-enter 前提,設定留 M5)、盒內 `herdr --version` 印出釘選版本、首次進盒的安裝紀錄與二進位檔 SHA-256 符合釘選、盒內 `command -v tmux` 找不到舊版多工器（#1128 移除套件的回歸檢查）、以 `fish -c exit` 量的進盒延遲 gate 達標、第二次 assemble 冪等、
     `distrobox rm -f dev` 清理乾淨;慢(約 2-3 分鐘)。
     測試建立的容器/映像/volume 都在巢狀 daemon 內、隨 runner 銷毀,host daemon
-    只留下 runner 映像 `worktool-system-real:local` 與建置快取(見
+    也會清除本輪 runner 映像與專屬建置快取(見
     [`manifest.md`](manifest.md)「測試對應」的精確說明)。**這一組證明盒子可用**
     (驗證邊界:套件在第一次 `distrobox enter` 時才初始化,測試證明的是
     「assemble 後 enter 可完成初始化並使用工具」)。
@@ -522,10 +528,12 @@ just test
 just test selfcheck
 ```
 
-首次執行會自動建置測試映像 `worktool-test:local`;之後靠 Docker 快取加速。
-可用 `just test build` 預先建置或在 Dockerfile 壞掉時快速失敗。
-`just test system-real` 每次都會(以快取)建 DinD runner 映像
-`worktool-system-real:local`(`dockerfile/Dockerfile.system-real`)。
+本機建置需要 Docker Buildx。每輪使用獨立的 `docker-container` builder，結束時連同快取移除。
+`worktool-test:local` 與 `worktool-agent:local` 依 Dockerfile 的 SHA-256 標籤重用。
+`just test build` 可預先準備測試映像。Ghostty、system-real、verify 使用 `run-<uuid>`，
+成功、失敗、INT、TERM 都清理本輪資源，外部預建映像由提供者管理。
+`just test verify-env` 和 `just test verify-all` 各自建置，後者提供預建映像給內層測試。
+手動補清用 `just clean docker`。使用中的 builder 會跳過，其他專案與預設 builder 的快取不在清理範圍。
 
 底層由 `script/test/test.sh` 驅動(`just test` 只是它的介面):host 端旗標
 (`--lint` / `--unit` / `--matrix` / `--integration` / `--system` / `--acceptance`)會把對應的

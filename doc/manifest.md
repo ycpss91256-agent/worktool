@@ -622,10 +622,7 @@ issue #129),不再延後到 M5。
   volume(`dev` 盒、`ubuntu:26.04`、盒子的 volume)都住在巢狀 daemon 裡(其
   `/var/lib/docker` 是 dind 映像宣告的匿名 volume),隨 runner 一起被 `--rm` 銷毀:
   **host 的 docker daemon 從頭到尾看不到 dev 盒、host 不安裝任何東西**。精確地說,
-  host daemon 上**會**留下的只有:建出來的 runner 映像 `worktool-system-real:local`
-  (含其基底 `docker:29.8.0-dind` 的層)與 Docker 建置快取 —— 和 `worktool-test:local`
-  測試映像同一類、可用 `docker rmi` / `docker builder prune` 清掉;測試在巢狀
-  daemon 內建立的東西則一件都不會留在 host 上。
+  本機只在本輪使用 `worktool-system-real:run-<uuid>`。結束時移除映像和專屬 builder 的快取。CI 載入的預建映像由 CI 管理。
   - **CI 的 apt 來源(issue #843)**:CI 的 amd64 腿設 `WORKTOOL_APT_MIRROR`
     (GitHub ubuntu runner 自己用的 `http://azure.archive.ubuntu.com/ubuntu/`;
     arm 腿為空),`test.sh` 以 `-e WORKTOOL_APT_MIRROR` 傳進 runner。設了它時,
@@ -831,7 +828,7 @@ M2 的人類 gate 依此表逐項填寫。「版本(commit)」填當時審核的
 |------|--------------|------|------|------|------|
 | 自動化全綠(lint + unit + matrix + integration + system + acceptance + system-real) | main(#146 合併後;審核時填 SHA) | GitHub Actions `ubuntu-latest`;Docker 測試映像 `worktool-test:local`(alpine + bash + bats + shellcheck + distrobox 1.8.2.5)與 DinD runner `worktool-system-real:local`(docker:29.8.0-dind + bash + bats 1.14.0 + distrobox 1.8.2.5) | `ci-passed` 綠:七個 tier 的 CI 結果皆通過,無非預期 skip、無零案例 | 待審核填寫 | main 最新 run 的 checks(`ci-passed` job 記錄;`gh pr checks 146`) |
 | 一鍵自檢 `just test selfcheck`(= `./script/test/selfcheck.sh`)印出 `ALL PASS` | main(#146 合併後;審核時填 SHA) | 任一有 bash + just 的機器(clone 後於 repo 根目錄執行;不需 distrobox;沒有 just 時直接跑 `./script/test/selfcheck.sh`) | 9 個 `PASS` 行 + `ALL PASS`、exit 0 | 待審核填寫 | 貼上 `just test selfcheck; echo rc=$?` 的輸出 |
-| 真實可用盒(`script/box/assemble.sh` 真的 assemble 盒子 -> `distrobox enter dev -- rg --version` / `fzf --version` 可執行、第二次 assemble 冪等、`distrobox rm -f dev` 可清理;另驗 `fish --version`（#160）與 `herdr --version`（#1126）) | main(#146 合併後;審核時填 SHA) | CI 內 docker-in-docker(`test-system-real` job;`docker run --rm --privileged` 的 runner,巢狀 dockerd + 真實 distrobox 1.8.2.5 + 真實 `ubuntu:26.04`);本機 `just test system-real` 同一 runner | `test/system/real_engine_spec.bats` 全部案例 `ok`(案例數依目前 spec 的 TAP 計畫為準):盒子由 `ubuntu:26.04` 建出、第一次 `distrobox enter` 完成初始化後 可印出 `ripgrep`、`fzf` 與 `fish` 的版本（套件於首次進盒安裝），以及首次進盒驗證並安裝的 herdr 釘選版本、冪等、可清理;巢狀 daemon 內的容器/映像/volume 隨 runner 銷毀,host daemon 只留 runner 映像 `worktool-system-real:local` 與建置快取 | **已由自動化驗證**(不再延後 M5;M5 保留更廣的環境矩陣) | `test-system-real` job 記錄(TAP `1..N` 全 `ok`、結尾 `[ci] system-real bats OK`);本機同指令輸出 |
+| 真實可用盒(`script/box/assemble.sh` 真的 assemble 盒子 -> `distrobox enter dev -- rg --version` / `fzf --version` 可執行、第二次 assemble 冪等、`distrobox rm -f dev` 可清理;另驗 `fish --version`（#160）與 `herdr --version`（#1126）) | main(#146 合併後;審核時填 SHA) | CI 內 docker-in-docker(`test-system-real` job;`docker run --rm --privileged` 的 runner,巢狀 dockerd + 真實 distrobox 1.8.2.5 + 真實 `ubuntu:26.04`);本機 `just test system-real` 同一 runner | `test/system/real_engine_spec.bats` 全部案例 `ok`(案例數依目前 spec 的 TAP 計畫為準):盒子由 `ubuntu:26.04` 建出、第一次 `distrobox enter` 完成初始化後 可印出 `ripgrep`、`fzf` 與 `fish` 的版本（套件於首次進盒安裝），以及首次進盒驗證並安裝的 herdr 釘選版本、冪等、可清理;巢狀 daemon 內的容器/映像/volume 隨 runner 銷毀,本機同時清理 runner 映像和專屬建置快取 | **已由自動化驗證**(不再延後 M5;M5 保留更廣的環境矩陣) | `test-system-real` job 記錄(TAP `1..N` 全 `ok`、結尾 `[ci] system-real bats OK`);本機同指令輸出 |
 
 ## 如何人工驗證(M2,從 clone 到 assemble)
 
@@ -860,7 +857,7 @@ cd worktool
 
 ### 2. 自動測試(全部在 Docker 內,不需 distrobox)
 
-入口是 `just`:裸 `just` 列出 namespaces(`test`、`box`、`dev`)與各自的一行說明；`just --list test` 列出 test 的子 recipe。裸 `just test` **不是列表**,而是直接跑全部;腳本層的
+入口是 `just`:裸 `just` 列出 namespaces(`test`、`box`、`dev`、`clean`)與各自的一行說明；`just --list test` 列出 test 的子 recipe。裸 `just test` **不是列表**,而是直接跑全部;腳本層的
 usage 用 `just test help`。第一次可先建測試映像,再依序跑七個 tier;每一步下一行的
 `# 底層:` 標出 recipe 實際轉發到的腳本(沒有 `just` 時可直接執行那一行):
 
@@ -893,11 +890,10 @@ matrix、integration、system、acceptance、system-real,遇到第一個失敗�
 
 - `just test build` 是選用的:後面的 gate 若發現映像不存在會自動建。想先暖快取、或快速驗
   Dockerfile 有沒有壞掉,才需要先手動 `just test build`。`just test system-real` 每次都會
-  (以快取)建 `worktool-system-real:local` runner 映像,並以 `docker run --rm
+  建 `worktool-system-real:run-<uuid>` runner 映像,並以 `docker run --rm
   --privileged` 執行;這是唯一需要 `--privileged` 的 gate。結束後,測試在巢狀 daemon
   內建立的容器、映像與 volume(`dev` 盒、`ubuntu:26.04`)都隨 runner 銷毀、不會出現
-  在 host daemon 上;host daemon 上留下的只有 runner 映像 `worktool-system-real:local`
-  (含 `docker:29.8.0-dind` 基底層)與 Docker 建置快取,和 `worktool-test:local` 同一類。
+  在 host daemon 上。本輪映像與建置快取會自動清理，手動補清可用 `just clean docker`。
 - 預期輸出:
   - `just test lint`:結尾出現 `[ci] ShellCheck OK`,沒有任何 ShellCheck 違規。
   - `just test unit`:所有測項 `ok`(涵蓋缺 image / 缺名稱 / 檔案不存在 / 純空白名稱 /
