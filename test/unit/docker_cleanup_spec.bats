@@ -191,3 +191,14 @@ SH
     refute_line exhausted
     assert_line --regexp '^container stop .*worktool-run-'
 }
+
+@test "explicit external image overrides are consumed without building or deleting them" {
+    run env TEST_IMAGE=other:test GHOSTTY_IMAGE=other:ghostty SYSTEM_REAL_IMAGE=other:runner \
+        ./script/test/test.sh --integration --system-real
+    assert_success
+    run cat "$CALLS"
+    assert_line --partial 'other:test '
+    assert_line --partial 'other:ghostty '
+    assert_line --partial 'other:runner '
+    refute_line --regexp '^build|^image rm'
+}
