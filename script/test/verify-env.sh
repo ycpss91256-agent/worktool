@@ -17,9 +17,9 @@ cd "${REPO_ROOT}"
 # shellcheck source-path=SCRIPTDIR/../../lib
 # shellcheck source=log.sh
 source "${REPO_ROOT}/lib/log.sh"
-# shellcheck source=docker_run.sh
+# shellcheck source=../../lib/docker_run.sh
 source "${REPO_ROOT}/lib/docker_run.sh"
-# shellcheck source=docker_verify.sh
+# shellcheck source=../../lib/docker_verify.sh
 source "${REPO_ROOT}/lib/docker_verify.sh"
 docker_verify_prepare
 mkdir -p .agents/state

@@ -1554,7 +1554,7 @@ main() {
         # shellcheck source-path=SCRIPTDIR/../../lib
         # shellcheck source=log.sh
         source "${REPO_ROOT}/lib/log.sh"
-        # shellcheck source=docker_run.sh
+        # shellcheck source=../../lib/docker_run.sh
         source "${REPO_ROOT}/lib/docker_run.sh"
         docker_session
     fi

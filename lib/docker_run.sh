@@ -56,6 +56,7 @@ docker_run_cleanup() {
     done
     [[ -n "$WT_BUILDER" ]] || return 0
     docker buildx rm "$WT_BUILDER" >&2 || log_warn "cannot remove $WT_BUILDER"
+    WT_BUILDER=""
 }
 
 # Both shared Dockerfiles use only remote inputs and COPY --from stages.

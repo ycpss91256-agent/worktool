@@ -66,14 +66,13 @@ main() {
     # shellcheck source-path=SCRIPTDIR/../../lib
     # shellcheck source=log.sh
     source "${_root}/lib/log.sh"
-    # shellcheck source=docker_run.sh
+    # shellcheck source=../../lib/docker_run.sh
     source "${_root}/lib/docker_run.sh"
     docker_session
     if [[ "$_image" == worktool-agent:local ]]; then
         docker_shared_image "$_image" "${_root}/dockerfile/Dockerfile.agent" "${_root}/dockerfile" \
         || { printf 'codex.sh: docker build of the agent image failed\n' >&2; return 1; }
         docker_run_cleanup
-        WT_BUILDER=""
     fi
     mkdir -p "${_root}/.agents/state"
     _scratch="$(mktemp -d "${_root}/.agents/state/codex-no-gh.XXXXXX")"
