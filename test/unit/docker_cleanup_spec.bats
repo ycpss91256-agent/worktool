@@ -286,3 +286,32 @@ SH
     run cat "$CALLS"
     assert_output --regexp 'container stop .*worktool-run-.*image rm worktool-system-real:run-.*buildx rm worktool-run-'
 }
+
+_slow_verify() {
+    cat >"$BATS_TEST_TMPDIR/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+case "$1 $2" in
+    'run --rm')
+        if [[ "$MODE" == signal ]]; then kill -TERM "$SUPERVISOR"; fi
+        exec sleep 45 ;;
+    'container stop') sleep 2 ;;
+esac
+SH
+    run env MODE="$1" timeout 30 bash -c '
+        source lib/log.sh
+        source lib/verify_run.sh
+        export SUPERVISOR=$BASHPID
+        trap "exit 143" TERM
+        verify_run "$1" just test system-real
+    ' _ "$2"
+    assert_failure "$3"
+    run cat "$CALLS"
+    assert_line --regexp '^container stop '
+    assert_line --regexp '^image rm worktool-system-real:run-'
+    assert_line --regexp '^buildx rm worktool-run-'
+}
+
+@test "verify deadline allows Docker cleanup after a slow stop" {
+    _slow_verify deadline 2 124
+}
