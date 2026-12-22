@@ -534,9 +534,10 @@ just test selfcheck
 `just test build` 不強制重建，`alpine:latest` 等上游更新不會改變雜湊。
 要重新抓取基底，先等測試和 agent 結束，再執行 `just clean docker --all` 與 `just test build`。下一次啟動 agent 時也會重建其映像。
 `just test build` 可預先準備測試映像。Ghostty、system-real、verify 使用 `run-<uuid>`，
-成功、失敗、INT、TERM 都清理本輪資源，外部預建映像由提供者管理。
+成功、失敗、INT、TERM、HUP 都清理本輪資源，外部預建映像由提供者管理。
 `just test verify-env` 和 `just test verify-all` 各自建置，後者提供預建映像給內層測試。
-手動補清用 `just clean docker`。使用中的 builder 會跳過，其他專案與預設 builder 的快取不在清理範圍。
+手動補清用 `just clean docker`。啟動器持有 `.agents/state/worktool-run-<uuid>.lock` 的 flock。強制終止後，清理指令取得同一把鎖才能刪除孤兒 builder 和狀態卷。鎖仍被持有時跳過該輪。缺少鎖檔或 flock 時會列出手動指令，請先確認原工作樹已停止使用。其他專案與預設 builder 的快取不在清理範圍。
+`--all` 也會清除未使用的 `worktool-rootless-home:*`。驗收入口在 `just test` 逾時或中斷時，預留 5 秒停止容器與 10 秒刪除映像及 builder。
 
 底層由 `script/test/test.sh` 驅動(`just test` 只是它的介面):host 端旗標
 (`--lint` / `--unit` / `--matrix` / `--integration` / `--system` / `--acceptance`)會把對應的
