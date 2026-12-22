@@ -63,8 +63,18 @@ main() {
         printf 'codex.sh: docker socket path %s is not a socket\n' "${_sock}" >&2
         return 1
     fi
-    docker build -q -t "${_image}" -f "${_root}/dockerfile/Dockerfile.agent" "${_root}/dockerfile" >/dev/null \
+    # shellcheck source-path=SCRIPTDIR/../../lib
+    # shellcheck source=log.sh
+    source "${_root}/lib/log.sh"
+    # shellcheck source=docker_run.sh
+    source "${_root}/lib/docker_run.sh"
+    docker_session
+    if [[ "$_image" == worktool-agent:local ]]; then
+        docker_shared_image "$_image" "${_root}/dockerfile/Dockerfile.agent" "${_root}/dockerfile" \
         || { printf 'codex.sh: docker build of the agent image failed\n' >&2; return 1; }
+        docker_run_cleanup
+        WT_BUILDER=""
+    fi
     mkdir -p "${_root}/.agents/state"
     _scratch="$(mktemp -d "${_root}/.agents/state/codex-no-gh.XXXXXX")"
     trap 'rm -rf -- "${_scratch:-}"' EXIT
@@ -109,7 +119,7 @@ main() {
     if [[ "${PWD}" == "${_root}" || "${PWD}" == "${_root}"/* ]]; then
         _workdir="${PWD}"
     fi
-    docker run --rm -i "${_tty[@]}" \
+    docker_client run --rm -i "${_tty[@]}" \
         --user "${_user}" "${_group[@]}" \
         "${_mounts[@]}" -w "${_workdir}" \
         -e "HOME=${_scratch}" -e "CODEX_HOME=${_codex_home}" -e "DOCKER_HOST=unix://${_sock}" \
