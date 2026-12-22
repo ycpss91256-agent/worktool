@@ -49,3 +49,8 @@ test/acceptance has a single spec). A 30-minute audit cron stops any such run. O
 red CI job, check `gh pr checks <n> -R ycpss91255/worktool` first to see
 WHICH job (and runner leg) failed. Relates to
 [[feedback-autonomous-test-gap-remediation]] and [[project-ci-lint-covers-bats]].
+
+For each wave, include this in every implementation brief. Use the shared
+`:local` images or automatic run tags. Never create per-issue tags. Finish
+Docker work in the linked worktree with `just clean docker` without `--all`.
+Leave active containers and other workspaces' caches alone.

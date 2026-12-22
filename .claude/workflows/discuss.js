@@ -57,7 +57,7 @@ const CODEX_DETACHED_RUN = (out, rc) => `Create ${SCRATCH}, write the brief belo
 setsid nohup bash -c 'timeout ${CODEX_TIMEOUT_SECONDS} codex exec --skip-git-repo-check -C ${WT} -o ${out} "$(cat <暫存檔>)" < /dev/null; rc=$?; printf "%s\\n" "$rc" > ${rc}' > ${out}.log 2>&1 &
 Do not use run_in_background or Monitor. Wait in repeated bounded foreground calls, each below ten minutes:
 timeout ${CODEX_WAIT_SECONDS} bash -c 'until [ -s ${rc} ]; do sleep 30; done'
-An exit 124 from a wait call only means to run that same wait call again. Once ${rc} exists, inspect its value. Then list test containers mounting the worktree with \`docker ps --filter volume=${WT} --format '{{.ID}}'\` and stop every returned container with \`docker stop\` before continuing. If the codex rc is non-zero, including timeout rc 124, report failure and include the last 80 lines from \`tail -n 80 ${out}\`; never treat it as success.`
+An exit 124 from a wait call only means to run that same wait call again. Once ${rc} exists, inspect its value. Use the shared :local images or automatic run tags. Never create per-issue tags. After Docker work, run just clean docker without --all in the worktree. If the codex rc is non-zero, including timeout rc 124, report failure and include the last 80 lines from \`tail -n 80 ${out}\`; never treat it as success.`
 
 const ask = (name, n, prior, correction = '', attempt = 0) => {
   const out = `${SCRATCH}/codex-r${n}.md`
