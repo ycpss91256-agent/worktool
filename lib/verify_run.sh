@@ -3,6 +3,7 @@
 # status, including 137; only an actual deadline is normalized to 124.
 verify_run() {
     local budget="$1" rc=0 monitor state run_id="" interrupted=""
+    local kill_after=1
     local saved_int saved_term saved_hup
     saved_int="$(trap -p INT)"
     saved_term="$(trap -p TERM)"
@@ -11,11 +12,13 @@ verify_run() {
     state="$(mktemp -d "${VERIFY_RUN_GUARD_DIR:-${TMPDIR:-/tmp}}/verify-run.XXXXXXXX")" || return 1
     if [[ "$1" == just && "${2:-}" == test ]]; then
         run_id="${state##*/}"
+        # Allow 5s for docker stop, then 10s for image and builder removal.
+        kill_after=15
     fi
     trap 'interrupted=INT' INT
     trap 'interrupted=TERM' TERM
     trap 'interrupted=HUP' HUP
-    WORKTOOL_TEST_RUN_ID="${run_id}" state="${state}" timeout -k 1 "${budget}" bash -c "
+    WORKTOOL_TEST_RUN_ID="${run_id}" state="${state}" timeout -k "${kill_after}" "${budget}" bash -c "
         mark_deadline() { touch \"\${state}/deadline\"; }
         trap mark_deadline TERM
         trap ':' INT HUP
@@ -36,6 +39,10 @@ verify_run() {
         wait "${monitor}" || rc=$?
     fi
     if [[ -n "${interrupted}" || "${rc}" -eq 124 || -e "${state}/deadline" ]]; then
+        # timeout can exit as soon as its direct child dies, before test.sh.
+        if [[ -z "$interrupted" && -n "$run_id" ]]; then
+            verify_wait_docker "$monitor" "$kill_after"
+        fi
         if [[ -z "${interrupted}" ]] && ! verify_kill_group "${monitor}"; then
             log_error "verify_run: group stop unconfirmed (pgid=${monitor}); configuration restore refused; inspect retained verification state before recovery"
             verify_restore_signals "" "${saved_int}" "${saved_term}" "${saved_hup}"
@@ -53,6 +60,13 @@ verify_run() {
     rm -rf "${state}"
     verify_restore_signals "${interrupted}" "${saved_int}" "${saved_term}" "${saved_hup}" || rc=$?
     return "${rc}"
+}
+
+verify_wait_docker() {
+    local deadline=$((SECONDS + $2))
+    while (( SECONDS < deadline )) && verify_group_running "$1"; do
+        sleep 0.1
+    done
 }
 
 # Treat a failed stop as unsafe even if the emergency KILL succeeds.
