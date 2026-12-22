@@ -71,12 +71,7 @@ set -euo pipefail
 # --- Paths -------------------------------------------------------------------
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
-# shellcheck source-path=SCRIPTDIR/../../lib
-# shellcheck source=log.sh
-source "${REPO_ROOT}/lib/log.sh"
-# shellcheck source=docker_run.sh
-source "${REPO_ROOT}/lib/docker_run.sh"
-WT_BUILDER=""
+
 
 # Image tag for the test container. Overridable for CI (prebuilt + loaded).
 TEST_IMAGE="${TEST_IMAGE:-worktool-test:local}"
@@ -341,7 +336,7 @@ _run_in_container() {
             || _die "cannot resolve Git common directory"
         _git_mount=(-v "${_git_spec}")
     fi
-    docker run --rm "${TEST_RUN_LABEL[@]}" -e WORKTOOL_TEST_JOBS -e WORKTOOL_STRESS -e WORKTOOL_TEST_REPORT_DIR -e WORKTOOL_SHARD_WEIGHTS -e WORKTOOL_FULL_CHECK "${_layout_env[@]}" \
+    docker_client run --rm "${TEST_RUN_LABEL[@]}" -e WORKTOOL_TEST_JOBS -e WORKTOOL_STRESS -e WORKTOOL_TEST_REPORT_DIR -e WORKTOOL_SHARD_WEIGHTS -e WORKTOOL_FULL_CHECK "${_layout_env[@]}" \
         -v "${REPO_ROOT}:/source" "${_git_mount[@]}" \
         -w /source \
         "${TEST_IMAGE}" \
@@ -366,7 +361,7 @@ _ensure_ghostty_image() {
     _info "building ghostty image ${GHOSTTY_IMAGE}"
     # APT_MIRROR (issue #843): the Ubuntu mirror CI names; empty = the
     # image's own sources. Same knob as the CI image builds.
-    docker build --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
+    docker_client build --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
         --builder "$WT_BUILDER" --load -t "${GHOSTTY_IMAGE}" -f "${GHOSTTY_DOCKERFILE}" "${REPO_ROOT}" \
         || _die "docker build of the ghostty image failed"
 }
@@ -380,7 +375,7 @@ _run_ghostty_in_container() {
     _ensure_ghostty_image
     _info "running --ci-integration-ghostty in ${GHOSTTY_IMAGE}"
     _host_state_dir
-    docker run --rm "${TEST_RUN_LABEL[@]}" \
+    docker_client run --rm "${TEST_RUN_LABEL[@]}" \
         -v "${REPO_ROOT}:/source" \
         -w /source \
         "${GHOSTTY_IMAGE}" \
@@ -399,7 +394,7 @@ _ensure_system_real_image() {
     SYSTEM_REAL_IMAGE="worktool-system-real:${WT_TAG}"
     WT_IMAGES+=("$SYSTEM_REAL_IMAGE")
     _info "building system-real runner image ${SYSTEM_REAL_IMAGE}"
-    docker build --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
+    docker_client build --build-arg "APT_MIRROR=${WORKTOOL_APT_MIRROR:-}" \
         --builder "$WT_BUILDER" --load -t "${SYSTEM_REAL_IMAGE}" -f "${SYSTEM_REAL_DOCKERFILE}" "${REPO_ROOT}" \
         || _die "docker build of the system-real runner failed"
 }
@@ -428,7 +423,7 @@ _run_system_real_in_runner() {
         _apt_cache=(-e "WORKTOOL_APT_ARCHIVES=${APT_ARCHIVES_IN_RUNNER}"
             -v "${WORKTOOL_APT_CACHE_DIR}:${APT_ARCHIVES_IN_RUNNER}")
     fi
-    docker run --rm "${TEST_RUN_LABEL[@]}" --privileged -e CI -e WORKTOOL_APT_MIRROR "${_apt_cache[@]}" \
+    docker_client run --rm "${TEST_RUN_LABEL[@]}" --privileged -e CI -e WORKTOOL_APT_MIRROR "${_apt_cache[@]}" \
         -v "${REPO_ROOT}:/source" \
         -w /source \
         "${SYSTEM_REAL_IMAGE}" \
@@ -1554,6 +1549,14 @@ main() {
     if [[ "${_help}" -eq 1 ]]; then
         _usage
         return 0
+    fi
+    if [[ -z "${_ci}" ]]; then
+        # shellcheck source-path=SCRIPTDIR/../../lib
+        # shellcheck source=log.sh
+        source "${REPO_ROOT}/lib/log.sh"
+        # shellcheck source=docker_run.sh
+        source "${REPO_ROOT}/lib/docker_run.sh"
+        docker_session
     fi
     if [[ "${_changed}" -eq 1 ]]; then
         _run_changed "${_base}"

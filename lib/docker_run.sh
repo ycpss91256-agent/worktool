@@ -1,17 +1,52 @@
 #!/usr/bin/env bash
 # One docker-container builder per invocation. Removing it also drops its
 # state volume, without garbage-collecting any other builder's records.
-docker_run_begin() {
-    [[ -z "${WT_BUILDER:-}" ]] || return 0
+docker_session() {
     local uuid
     read -r uuid </proc/sys/kernel/random/uuid || return 1
     WT_TAG="run-${uuid}"
-    WT_BUILDER="worktool-${WT_TAG}"
+    WT_BUILDER=""
+    WT_CONTAINER=""
+    WT_PID=""
     WT_IMAGES=()
     trap docker_run_cleanup EXIT
-    trap "exit 130" INT
-    trap "exit 143" TERM
-    docker buildx create --driver docker-container --name "$WT_BUILDER" >/dev/null
+    trap 'docker_interrupt 130' INT
+    trap 'docker_interrupt 143' TERM
+}
+
+docker_interrupt() {
+    trap '' INT TERM
+    if [[ -n "$WT_PID" ]]; then
+        kill -TERM "$WT_PID" 2>/dev/null || :
+        wait "$WT_PID" || :
+    fi
+    if [[ -n "$WT_CONTAINER" ]]; then
+        docker container stop --time 5 "$WT_CONTAINER" >&2 || log_warn "cannot stop $WT_CONTAINER"
+    fi
+    exit "$1"
+}
+
+# Bash defers traps during foreground commands. wait is interruptible even
+# when only the launcher receives TERM. Preserve stdin for interactive Codex.
+docker_client() {
+    local rc=0
+    if [[ "$1" == run ]]; then
+        WT_CONTAINER="worktool-${WT_TAG}"
+        shift 2 # run --rm
+        set -- run --rm --name "$WT_CONTAINER" "$@"
+    fi
+    docker "$@" <&0 &
+    WT_PID=$!
+    wait "$WT_PID" || rc=$?
+    WT_PID=""
+    WT_CONTAINER=""
+    return "$rc"
+}
+
+docker_run_begin() {
+    [[ -z "$WT_BUILDER" ]] || return 0
+    docker buildx create --driver docker-container --name "worktool-$WT_TAG" >/dev/null || return 1
+    WT_BUILDER="worktool-$WT_TAG"
 }
 
 docker_run_cleanup() {
@@ -19,6 +54,7 @@ docker_run_cleanup() {
     for image in "${WT_IMAGES[@]}"; do
         docker image rm "$image" >&2 || log_warn "cannot remove $image"
     done
+    [[ -n "$WT_BUILDER" ]] || return 0
     docker buildx rm "$WT_BUILDER" >&2 || log_warn "cannot remove $WT_BUILDER"
 }
 
@@ -32,7 +68,7 @@ docker_shared_image() {
     read -r id label <<<"$prior"
     [[ "$label" != "$digest" ]] || return 0
     docker_run_begin || return 1
-    docker build --builder "$WT_BUILDER" --load --label "worktool.input=$digest" \
+    docker_client build --builder "$WT_BUILDER" --load --label "worktool.input=$digest" \
         -t "$image" -f "$file" "$context" >&2 || return 1
     if [[ -n "$label" && "$id" == sha256:* ]] &&
         docker image ls --no-trunc -q --filter dangling=true --filter label=worktool.input | grep -Fx "$id" >/dev/null; then
