@@ -399,3 +399,23 @@ SH
     refute_line --regexp '(rm|stop) .*(bbb|ccc)'
     assert [ ! -e .agents/state/worktool-run-aaa.lock ]
 }
+
+@test "only --all removes unused rootless home images" {
+    cat >"$BATS_TEST_TMPDIR/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+case "$1 $2" in
+    'image ls') printf '%s\n' worktool-rootless-home:old worktool-rootless-home:live ;;
+    'container ls') echo 'id running-home running worktool-rootless-home:live' ;;
+esac
+SH
+    run just clean docker
+    assert_success
+    run cat "$CALLS"
+    refute_line --regexp '^image rm'
+    run just clean docker --all
+    assert_success
+    run cat "$CALLS"
+    assert_line 'image rm worktool-rootless-home:old'
+    refute_line 'image rm worktool-rootless-home:live'
+}
