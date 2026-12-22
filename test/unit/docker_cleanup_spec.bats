@@ -315,3 +315,7 @@ SH
 @test "verify deadline allows Docker cleanup after a slow stop" {
     _slow_verify deadline 2 124
 }
+
+@test "verify interruption allows Docker cleanup after a slow stop" {
+    _slow_verify signal 20 143
+}
