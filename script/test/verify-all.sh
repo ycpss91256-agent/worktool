@@ -51,10 +51,10 @@ SOCKET=${DOCKER_HOST:-unix:///var/run/docker.sock}
 cleanup_verify_all() {
     trap '' INT TERM HUP
     local ids id
-    if ids=$(docker ps -q --filter "label=worktool.parent=$WT_TAG"); then
+    if ids=$(docker 9>&- ps -q --filter "label=worktool.parent=$WT_TAG"); then
         while read -r id; do
             [[ -n "$id" ]] || continue
-            docker container stop -t 5 "$id" >&2 || log_warn "cannot stop child $id"
+            docker 9>&- container stop -t 5 "$id" >&2 || log_warn "cannot stop child $id"
         done <<<"$ids"
     else
         log_warn "cannot list verification children for $WT_TAG"

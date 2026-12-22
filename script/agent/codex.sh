@@ -69,7 +69,7 @@ main() {
     # shellcheck source-path=SCRIPTDIR/../../lib
     # shellcheck source=docker_run.sh
     source "${_root}/lib/docker_run.sh"
-    docker_session
+    docker_session "$_root"
     if [[ "$_image" == worktool-agent:local ]]; then
         docker_shared_image "$_image" "${_root}/dockerfile/Dockerfile.agent" "${_root}/dockerfile" \
         || { printf 'codex.sh: docker build of the agent image failed\n' >&2; return 1; }

@@ -2,7 +2,7 @@
 # The private builder cannot resolve daemon-local FROM tags. Extend the
 # same Ghostty stage and import the pinned distrobox scripts as a tar.
 docker_verify_prepare() {
-    docker_session
+    docker_session "$REPO_ROOT"
     VERIFY_CONTEXT=$(mktemp -d)
     trap 'trap "" INT TERM HUP; rm -rf -- "$VERIFY_CONTEXT"; docker_run_cleanup' EXIT
     TEST_IMAGE=${TEST_IMAGE:-worktool-test:local}

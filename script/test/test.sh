@@ -1560,7 +1560,7 @@ main() {
         # shellcheck source-path=SCRIPTDIR/../../lib
         # shellcheck source=docker_run.sh
         source "${REPO_ROOT}/lib/docker_run.sh"
-        docker_session
+        docker_session "$REPO_ROOT"
     fi
     if [[ "${_changed}" -eq 1 ]]; then
         _run_changed "${_base}"

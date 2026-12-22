@@ -28,7 +28,7 @@ mkdir -p .agents/state
 FIXTURE="$(mktemp -d "${REPO_ROOT}/.agents/state/verify-env.XXXXXX")"
 cleanup() {
     trap '' INT TERM HUP
-    docker run --rm -v "${FIXTURE}:/checkout" "$VERIFY_IMAGE" -c \
+    docker 9>&- run --rm -v "${FIXTURE}:/checkout" "$VERIFY_IMAGE" -c \
         'find /checkout -mindepth 1 -delete' || log_warn 'cannot clear verify checkout'
     rmdir "${FIXTURE}" || log_warn "cannot remove $FIXTURE"
     rm -rf -- "$VERIFY_CONTEXT"
