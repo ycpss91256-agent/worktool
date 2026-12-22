@@ -132,13 +132,13 @@ echo "$*" >>"$CALLS"
 case "$1 $2" in
     'container ls')
         echo 'running worktool-run-abc running worktool-agent:local'
-        echo 'old worktool-run-def exited worktool-verify:run-def'
+        echo 'old worktool-run-def exited worktool-verify:legacy'
         echo 'foreign other exited other:local'
         echo 'building buildx_buildkit_worktool-run-abc0 running moby/buildkit:buildx-stable-1'
         ;;
     'image ls')
         if [[ "$*" == *dangling=true* ]]; then echo sha256:dead; else
-            printf '%s\n' worktool-agent:local worktool-test:local worktool-verify:run-def \
+            printf '%s\n' worktool-agent:local worktool-test:local worktool-verify:legacy \
                 worktool-system-real:run-abc worktool-ghostty:legacy other:local worktool-foobar:local
         fi ;;
     'volume ls')
@@ -157,8 +157,8 @@ SH
         run grep ' rm ' "$CALLS"
         assert_line 'container rm old'
         assert_line 'image rm worktool-ghostty:legacy'
-        assert_line 'image rm worktool-verify:run-def'
-        assert_line 'volume rm buildx_buildkit_worktool-run-def0_state'
+        assert_line 'image rm worktool-verify:legacy'
+        refute_line 'volume rm buildx_buildkit_worktool-run-def0_state'
         assert_line 'image rm sha256:dead'
         refute_output --regexp 'other|foobar|running|abc|agent:local|foreign|building'
         if [[ -n "$flag" ]]; then
