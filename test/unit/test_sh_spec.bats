@@ -789,7 +789,7 @@ _prepare_lint_worktree() {
     cp "${TEST_SH}" "${LINT_ROOT}/script/test/test.sh"
     cp "${REPO_ROOT}/script/test/check-script-layout.sh" "${LINT_ROOT}/script/test/"
     mkdir -p "${LINT_ROOT}/lib"
-    cp "${REPO_ROOT}/lib/log.sh" "${REPO_ROOT}/lib/test_shard.sh" \
+    cp "${REPO_ROOT}/lib/docker_run.sh" "${REPO_ROOT}/lib/log.sh" "${REPO_ROOT}/lib/test_shard.sh" \
         "${REPO_ROOT}/lib/git_common_dir.sh" "${LINT_ROOT}/lib/"
     printf '.agents/state/\n' >"${LINT_ROOT}/.gitignore"
     git -C "${LINT_ROOT}" init -q

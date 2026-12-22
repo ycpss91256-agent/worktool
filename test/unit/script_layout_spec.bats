@@ -50,7 +50,7 @@ setup() {
 @test "lint rejects artifacts through the existing in-container gate" {
     mkdir -p "${ROOT}/script/test" "${ROOT}/lib" "${ROOT}/bin"
     cp "${REPO_ROOT}/script/test/test.sh" "${REPO_ROOT}/script/test/check-script-layout.sh" "${ROOT}/script/test/"
-    cp "${REPO_ROOT}/lib/log.sh" "${ROOT}/lib/"
+    cp "${REPO_ROOT}/lib/docker_run.sh" "${REPO_ROOT}/lib/log.sh" "${ROOT}/lib/"
     printf '#!/bin/sh\nexit 0\n' > "${ROOT}/bin/shellcheck"
     chmod +x "${ROOT}/bin/shellcheck"
     touch "${ROOT}/failed.bak"
