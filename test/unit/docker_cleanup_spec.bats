@@ -124,3 +124,47 @@ SH
         assert_output 1
     done
 }
+
+@test "clean docker lists first, skips live runs and unrelated resources, and reserves local tags for --all" {
+    cat >"${BATS_TEST_TMPDIR}/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+case "$1 $2" in
+    'container ls')
+        echo 'running worktool-run-abc running worktool-agent:local'
+        echo 'old worktool-run-def exited worktool-verify:run-def'
+        echo 'foreign other exited other:local'
+        echo 'building buildx_buildkit_worktool-run-abc0 running moby/buildkit:buildx-stable-1'
+        ;;
+    'image ls')
+        if [[ "$*" == *dangling=true* ]]; then echo sha256:dead; else
+            printf '%s\n' worktool-agent:local worktool-test:local worktool-verify:run-def \
+                worktool-system-real:run-abc worktool-ghostty:legacy other:local worktool-foobar:local
+        fi ;;
+    'volume ls')
+        printf '%s\n' buildx_buildkit_worktool-run-abc0_state buildx_buildkit_worktool-run-def0_state other ;;
+    'image rm'|'container rm'|'volume rm') echo "removed $3" ;;
+esac
+SH
+    local flag
+    for flag in '' --all; do
+        : >"$CALLS"
+        run just clean docker ${flag:+"$flag"}
+        assert_success
+        assert_output --partial 'skip'
+        assert_output --partial 'worktool-system-real:run-abc'
+        assert_output --regexp 'worktool-ghostty:legacy.*removed old'
+        run grep ' rm ' "$CALLS"
+        assert_line 'container rm old'
+        assert_line 'image rm worktool-ghostty:legacy'
+        assert_line 'image rm worktool-verify:run-def'
+        assert_line 'volume rm buildx_buildkit_worktool-run-def0_state'
+        assert_line 'image rm sha256:dead'
+        refute_output --regexp 'other|foobar|running|abc|agent:local|foreign|building'
+        if [[ -n "$flag" ]]; then
+            assert_line 'image rm worktool-test:local'
+        else
+            refute_line 'image rm worktool-test:local'
+        fi
+    done
+}
