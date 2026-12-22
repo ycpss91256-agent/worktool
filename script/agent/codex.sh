@@ -66,7 +66,8 @@ main() {
     # shellcheck source-path=SCRIPTDIR/../../lib
     # shellcheck source=log.sh
     source "${_root}/lib/log.sh"
-    # shellcheck source=../../lib/docker_run.sh
+    # shellcheck source-path=SCRIPTDIR/../../lib
+    # shellcheck source=docker_run.sh
     source "${_root}/lib/docker_run.sh"
     docker_session
     if [[ "$_image" == worktool-agent:local ]]; then
