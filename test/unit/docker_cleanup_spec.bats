@@ -259,3 +259,23 @@ SH
     assert_line --partial "--filter label=worktool.parent=$tag"
     assert_output --regexp 'container stop .*abc123.*image rm worktool-verify'
 }
+
+@test "signals during image removal cannot abandon the remaining images or builder" {
+    cat >"$BATS_TEST_TMPDIR/docker" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$CALLS"
+if [[ "$1 $2" == "image rm" ]]; then
+    kill -TERM "$PPID"
+    kill -INT "$PPID"
+    kill -INT "$PPID"
+fi
+SH
+    run env --default-signal=INT TEST_IMAGE_PREBUILT=1 ./script/test/verify-env.sh
+    run cat "$CALLS"
+    assert_line --regexp '^image rm worktool-ghostty:run-'
+    assert_line --regexp '^buildx rm worktool-run-'
+    : >"$CALLS"
+    run env --default-signal=INT ./script/test/test.sh --system-real
+    run cat "$CALLS"
+    assert_line --regexp '^buildx rm worktool-run-'
+}
